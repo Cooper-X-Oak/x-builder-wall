@@ -14,6 +14,13 @@ function fmtNum(n) {
   return String(n);
 }
 
+const ICO_X = `<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>`;
+const ICO_ARROW = `<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" d="M4.5 11.5 11.5 4.5M6 4.5h5.5V10"/></svg>`;
+const ICO_HEART = `<svg viewBox="0 0 20 20" width="13" height="13" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" d="M10 16.5s-6-3.8-6-8.2A3.6 3.6 0 0 1 10 5.6a3.6 3.6 0 0 1 6 2.7c0 4.4-6 8.2-6 8.2z"/></svg>`;
+const ICO_REPLY = `<svg viewBox="0 0 20 20" width="13" height="13" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" d="M3.5 4.5h13a1 1 0 0 1 1 1v7.5a1 1 0 0 1-1 1H8l-4 3v-3h-.5a1 1 0 0 1-1-1V5.5a1 1 0 0 1 1-1z"/></svg>`;
+const ICO_EYE = `<svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" d="M2.2 10s2.8-5 7.8-5 7.8 5 7.8 5-2.8 5-7.8 5-7.8-5-7.8-5z"/><circle cx="10" cy="10" r="2.2" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>`;
+const ICO_COPY = `<svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true"><rect x="7" y="7" width="9" height="9" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M13 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>`;
+
 export async function onRequestGet({ env, params }) {
   const rawHandle = String(params.handle || "").trim().replace(/^@/, "");
   if (!/^[A-Za-z0-9_]{1,15}$/.test(rawHandle)) {
@@ -53,16 +60,12 @@ export async function onRequestGet({ env, params }) {
   const likes = row ? (row.curr_likes || row.init_likes || 0) : 0;
   const replies = row ? (row.curr_replies || row.init_replies || 0) : 0;
   const views = row ? (row.curr_views || row.init_views || 0) : 0;
-
   const ogDesc = bio || bodyText || `@${handle} on X`;
 
-  const statsHtml = isTweet && (likes > 0 || replies > 0 || views > 0)
-    ? `<div class="stats">
-        ${likes > 0 ? `<span>♡ ${fmtNum(likes)}</span>` : ""}
-        ${replies > 0 ? `<span>💬 ${fmtNum(replies)}</span>` : ""}
-        ${views > 0 ? `<span>👁 ${fmtNum(views)}</span>` : ""}
-      </div>`
-    : "";
+  const statItems = [];
+  if (isTweet && likes > 0) statItems.push(`<span class="stat">${ICO_HEART}<span>${fmtNum(likes)}</span></span>`);
+  if (isTweet && replies > 0) statItems.push(`<span class="stat">${ICO_REPLY}<span>${fmtNum(replies)}</span></span>`);
+  if (isTweet && views > 0) statItems.push(`<span class="stat">${ICO_EYE}<span>${fmtNum(views)}</span></span>`);
 
   const html = `<!DOCTYPE html>
 <html lang="zh-CN">
@@ -74,78 +77,233 @@ export async function onRequestGet({ env, params }) {
   <meta property="og:title" content="${esc(displayName)} (@${esc(handle)})" />
   <meta property="og:description" content="${esc(ogDesc)}" />
   ${avatarUrl ? `<meta property="og:image" content="${esc(avatarUrl)}" />` : ""}
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f1419'/%3E%3Cpath d='M18.2 14.3L24.5 7h-1.5l-5.5 6.3L13.1 7H8l6.6 9.6L8 24.3h1.5l5.8-6.7 4.6 6.7H25l-6.8-10zm-2 2.4l-.7-1-5.3-7.6h2.3l4.3 6.1.7 1 5.6 8h-2.3l-4.6-6.5z' fill='%23ffffff'/%3E%3C/svg%3E" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23181715'/%3E%3Cpath d='M18.2 14.3L24.5 7h-1.5l-5.5 6.3L13.1 7H8l6.6 9.6L8 24.3h1.5l5.8-6.7 4.6 6.7H25l-6.8-10zm-2 2.4l-.7-1-5.3-7.6h2.3l4.3 6.1.7 1 5.6 8h-2.3l-4.6-6.5z' fill='%23ffffff'/%3E%3C/svg%3E" />
   <style>
-    :root { --ink:#181715; --ink2:#57534e; --ink3:#9c958d; --line:rgba(24,23,21,0.08); --bg:#f4f3ef; --tint:#f9f8f5; --font:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif; --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; }
+    :root {
+      --canvas:#f4f3ef;
+      --surface:#ffffff;
+      --ink:#181715;
+      --ink2:#57534e;
+      --ink3:#9c958d;
+      --line:rgba(24,23,21,0.08);
+      --line-strong:rgba(24,23,21,0.14);
+      --ok:#16a34a;
+      --font:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+      --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    }
     * { box-sizing:border-box; }
-    body { margin:0; min-height:100vh; background:var(--bg); color:var(--ink); font-family:var(--font); display:flex; flex-direction:column; align-items:center; justify-content:center; padding:28px 16px; -webkit-font-smoothing:antialiased; }
-    .card { width:100%; max-width:440px; background:#fff; border:1px solid var(--line); border-radius:24px; padding:32px 26px 26px; box-shadow:0 2px 6px rgba(24,23,21,0.04), 0 18px 44px rgba(24,23,21,0.07); text-align:center; }
-    .ava { width:76px; height:76px; border-radius:50%; margin:0 auto 16px; overflow:hidden; background:var(--ink); color:#fff; font-family:var(--mono); font-size:24px; font-weight:700; display:grid; place-items:center; box-shadow:0 4px 14px rgba(24,23,21,0.12), inset 0 0 0 1px var(--line); }
+    body {
+      margin:0;
+      min-height:100vh;
+      background:var(--canvas);
+      color:var(--ink);
+      font-family:var(--font);
+      display:flex;
+      flex-direction:column;
+      align-items:center;
+      justify-content:center;
+      padding:24px 16px;
+      -webkit-font-smoothing:antialiased;
+    }
+    .card {
+      width:100%;
+      max-width:460px;
+      background:var(--surface);
+      border:1px solid var(--line);
+      border-radius:22px;
+      padding:24px;
+      box-shadow:0 2px 6px rgba(24,23,21,0.04), 0 18px 44px rgba(24,23,21,0.07);
+    }
+    .head {
+      display:flex;
+      align-items:center;
+      gap:14px;
+    }
+    .ava {
+      width:52px;
+      height:52px;
+      border-radius:50%;
+      overflow:hidden;
+      background:var(--ink);
+      color:#fff;
+      font-family:var(--mono);
+      font-size:18px;
+      font-weight:700;
+      display:grid;
+      place-items:center;
+      flex-shrink:0;
+      text-decoration:none;
+      box-shadow:inset 0 0 0 1px var(--line);
+    }
     .ava img { width:100%; height:100%; object-fit:cover; display:block; }
-    .name { font-size:20px; font-weight:700; margin:0; letter-spacing:-0.3px; }
-    .handle { font-family:var(--mono); font-size:13px; color:var(--ink3); margin:4px 0 0; }
-    .bio { font-size:13.5px; color:var(--ink2); line-height:1.6; margin:12px 0 0; word-break:break-word; }
-    .tweet { margin:18px 0 0; padding:14px 16px; background:var(--tint); border:1px solid rgba(24,23,21,0.06); border-radius:14px; text-align:left; font-size:14px; line-height:1.65; color:var(--ink); word-break:break-word; }
-    .stats { margin-top:12px; display:flex; justify-content:center; gap:16px; font-family:var(--mono); font-size:12px; color:var(--ink3); }
-    .actions { margin-top:22px; display:flex; flex-direction:column; gap:10px; }
-    .btn-main { height:44px; border-radius:999px; background:var(--ink); color:#fff; font-size:14px; font-weight:600; text-decoration:none; display:flex; align-items:center; justify-content:center; gap:8px; cursor:pointer; border:none; box-shadow:0 4px 14px rgba(24,23,21,0.18); transition:transform .14s, opacity .14s; }
-    .btn-main:hover { opacity:0.9; transform:translateY(-1px); }
-    .btn-sub { height:40px; border-radius:999px; background:#fff; color:var(--ink); border:1px solid rgba(24,23,21,0.14); font-size:13px; font-weight:500; text-decoration:none; display:flex; align-items:center; justify-content:center; gap:6px; cursor:pointer; transition:background .14s; }
-    .btn-sub:hover { background:var(--tint); }
-    .wall-foot { margin-top:20px; display:inline-flex; align-items:center; gap:6px; font-family:var(--mono); font-size:12px; color:var(--ink2); text-decoration:none; padding:7px 14px; border-radius:999px; background:rgba(255,255,255,0.7); border:1px solid var(--line); }
+    .who { min-width:0; flex:1; }
+    .name {
+      margin:0;
+      font-size:17px;
+      font-weight:700;
+      letter-spacing:-0.2px;
+      color:var(--ink);
+      white-space:nowrap;
+      overflow:hidden;
+      text-overflow:ellipsis;
+    }
+    .handle-link {
+      display:inline-flex;
+      align-items:center;
+      gap:3px;
+      margin-top:2px;
+      font-family:var(--mono);
+      font-size:12.5px;
+      color:var(--ink3);
+      text-decoration:none;
+    }
+    .handle-link:hover { color:var(--ink); }
+    .bio {
+      margin:14px 0 0;
+      font-size:13.5px;
+      color:var(--ink2);
+      line-height:1.58;
+      word-break:break-word;
+    }
+    .body-text {
+      margin:16px 0 0;
+      padding-top:16px;
+      border-top:1px solid var(--line);
+      font-size:15px;
+      line-height:1.68;
+      color:var(--ink);
+      word-break:break-word;
+    }
+    .foot {
+      margin-top:20px;
+      padding-top:14px;
+      border-top:1px solid var(--line);
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:12px;
+    }
+    .stats {
+      display:flex;
+      align-items:center;
+      gap:12px;
+      font-family:var(--mono);
+      font-size:12px;
+      color:var(--ink3);
+      font-variant-numeric:tabular-nums;
+    }
+    .stat {
+      display:inline-flex;
+      align-items:center;
+      gap:4px;
+    }
+    .cta-group {
+      display:flex;
+      align-items:center;
+      gap:8px;
+      margin-left:auto;
+    }
+    .btn-icon {
+      width:38px;
+      height:38px;
+      border-radius:999px;
+      border:1px solid var(--line-strong);
+      background:var(--surface);
+      color:var(--ink2);
+      display:grid;
+      place-items:center;
+      cursor:pointer;
+      transition:all .15s ease;
+    }
+    .btn-icon:hover { background:#f9f8f5; color:var(--ink); border-color:rgba(24,23,21,0.24); }
+    .btn-icon.copied { color:var(--ok); border-color:rgba(22,163,74,0.35); background:#f0fdf4; }
+    .btn-go {
+      height:38px;
+      padding:0 18px;
+      border-radius:999px;
+      background:var(--ink);
+      color:#fff;
+      font-size:13.5px;
+      font-weight:600;
+      text-decoration:none;
+      display:inline-flex;
+      align-items:center;
+      gap:7px;
+      box-shadow:0 3px 10px rgba(24,23,21,0.18);
+      transition:transform .14s ease, opacity .14s ease;
+    }
+    .btn-go:hover { opacity:0.9; transform:translateY(-1px); }
+    .wall-foot {
+      margin-top:18px;
+      display:inline-flex;
+      align-items:center;
+      gap:6px;
+      font-family:var(--mono);
+      font-size:12px;
+      color:var(--ink2);
+      text-decoration:none;
+      padding:6px 13px;
+      border-radius:999px;
+      background:rgba(255,255,255,0.68);
+      border:1px solid var(--line);
+      transition:background .14s ease, color .14s ease;
+    }
     .wall-foot:hover { background:#fff; color:var(--ink); }
     .dot { width:6px; height:6px; border-radius:50%; background:#22c55e; }
-    .toast { position:fixed; bottom:24px; left:50%; transform:translateX(-50%); background:var(--ink); color:#fff; padding:8px 16px; border-radius:999px; font-size:13px; opacity:0; transition:opacity .2s; pointer-events:none; }
-    .toast.show { opacity:1; }
   </style>
 </head>
 <body>
-  <div class="card">
-    <div class="ava" data-initial="${initial}">
-      ${avatarUrl ? `<img src="${esc(avatarUrl)}" alt="@${esc(handle)}" onerror="this.parentElement.textContent=this.parentElement.dataset.initial" />` : initial}
-    </div>
-    <h1 class="name">${esc(displayName)}</h1>
-    <div class="handle">@${esc(handle)}</div>
-    ${bio ? `<p class="bio">${esc(bio)}</p>` : ""}
-    ${bodyText ? `<div class="tweet">${esc(bodyText)}</div>` : ""}
-    ${statsHtml}
-
-    <div class="actions">
-      <a class="btn-main" id="goBtn" href="${esc(targetUrl)}" rel="noopener noreferrer">
-        <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
-        <span>${isTweet ? "↗" : "↗"}</span>
+  <article class="card">
+    <header class="head">
+      <a class="ava" id="avaLink" href="${esc(profileUrl)}" rel="noopener noreferrer" data-initial="${initial}">
+        ${avatarUrl ? `<img src="${esc(avatarUrl)}" alt="@${esc(handle)}" onerror="this.parentElement.textContent=this.parentElement.dataset.initial" />` : initial}
       </a>
-      ${isTweet ? `<a class="btn-sub" id="profileBtn" href="${esc(profileUrl)}" rel="noopener noreferrer">@${esc(handle)} ↗</a>` : ""}
-      <button type="button" class="btn-sub" id="copyBtn">复制链接去 X App</button>
-    </div>
-  </div>
+      <div class="who">
+        <h1 class="name">${esc(displayName)}</h1>
+        <a class="handle-link" id="profileBtn" href="${esc(profileUrl)}" rel="noopener noreferrer">@${esc(handle)}</a>
+      </div>
+    </header>
+
+    ${bio ? `<p class="bio">${esc(bio)}</p>` : ""}
+    ${bodyText ? `<div class="body-text">${esc(bodyText)}</div>` : ""}
+
+    <footer class="foot">
+      <div class="stats">${statItems.join("")}</div>
+      <div class="cta-group">
+        <button type="button" class="btn-icon" id="copyBtn" aria-label="复制链接" title="复制链接">${ICO_COPY}</button>
+        <a class="btn-go" id="goBtn" href="${esc(targetUrl)}" rel="noopener noreferrer">${ICO_X}${ICO_ARROW}</a>
+      </div>
+    </footer>
+  </article>
 
   <a class="wall-foot" href="/">
-    <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="currentColor" d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
+    ${ICO_X}
     <span class="dot"></span>
-    <span>${totalCount} →</span>
+    <span>${totalCount}</span>
+    ${ICO_ARROW}
   </a>
-
-  <div class="toast" id="toast">已复制</div>
 
   <script>
     (function(){
       var shipId = ${JSON.stringify(shipId)};
       var targetUrl = ${JSON.stringify(targetUrl)};
+      var icoCopy = ${JSON.stringify(ICO_COPY)};
+      var icoOk = '<svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" d="M4.5 10.5 8.5 14.5 16 6.5"/></svg>';
       function ping(t){
         if(!shipId) return;
         var p = JSON.stringify({ shipId: shipId, target: t });
         if(navigator.sendBeacon) navigator.sendBeacon('/api/click', new Blob([p], {type:'text/plain'}));
       }
       document.getElementById('goBtn').addEventListener('click', function(){ ping('u-go'); });
-      var pb = document.getElementById('profileBtn');
-      if(pb) pb.addEventListener('click', function(){ ping('u-profile'); });
-      document.getElementById('copyBtn').addEventListener('click', function(){
+      document.getElementById('avaLink').addEventListener('click', function(){ ping('u-profile'); });
+      document.getElementById('profileBtn').addEventListener('click', function(){ ping('u-profile'); });
+      var copyBtn = document.getElementById('copyBtn');
+      copyBtn.addEventListener('click', function(){
         ping('u-copy');
         var done = function(){
-          var t = document.getElementById('toast');
-          t.classList.add('show');
-          setTimeout(function(){ t.classList.remove('show'); }, 1800);
+          copyBtn.innerHTML = icoOk;
+          copyBtn.classList.add('copied');
+          setTimeout(function(){ copyBtn.innerHTML = icoCopy; copyBtn.classList.remove('copied'); }, 1500);
         };
         if(navigator.clipboard && navigator.clipboard.writeText){
           navigator.clipboard.writeText(targetUrl).then(done).catch(fallback);
