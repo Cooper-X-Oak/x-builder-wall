@@ -235,6 +235,25 @@ body {
   border-color: var(--ink);
 }
 
+/* Connect tip */
+.connect-tip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  margin-top: 12px;
+  border-radius: 8px;
+  background: var(--bg-subtle);
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+
+.connect-tip .btn-text {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
 /* List header */
 .list-head {
   display: flex;
@@ -249,7 +268,7 @@ body {
 
 .col-metric-head {
   white-space: nowrap;
-  padding-right: 122px;
+  padding-right: 166px;
 }
 
 /* Scannable Row List */
@@ -261,7 +280,7 @@ body {
 
 .builder-row {
   display: grid;
-  grid-template-columns: 32px 38px minmax(0, 1fr) 92px 104px;
+  grid-template-columns: 32px 38px minmax(0, 1fr) 92px 148px;
   align-items: center;
   gap: 14px;
   padding: 14px 6px;

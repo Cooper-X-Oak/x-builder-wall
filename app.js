@@ -85,6 +85,7 @@
     search: document.getElementById("searchInput"),
     resetFilterBtn: document.getElementById("resetFilterBtn"),
     copyDigestBtn: document.getElementById("copyDigestBtn"),
+    copyIntroBtn: document.getElementById("copyIntroBtn"),
     guardBanner: document.getElementById("guardBanner"),
     outboundCountText: document.getElementById("outboundCountText"),
     dismissGuardBtn: document.getElementById("dismissGuardBtn"),
@@ -196,7 +197,9 @@
       const mainTag = (b.tags && b.tags[0]) || "";
       const subText = (hasTweet && b.featuredTweet.summary) ? b.featuredTweet.summary : b.bio.replace(/（待本人认领补充简介）/g, "");
       const blueDot = b.blueV ? `<span class="verified-dot" title="蓝 V">✓</span>` : "";
-      const claimBtn = b.claimed ? "" : `<button type="button" class="claim-mini js-claim-seed" data-handle="${esc(b.handle)}">认领</button>`;
+      const claimBtn = b.claimed
+        ? `<button type="button" class="claim-mini js-say-hi" data-handle="${esc(b.handle)}" data-name="${esc(b.displayName)}" title="复制给对方的礼貌自我介绍文案">打招呼</button>`
+        : `<button type="button" class="claim-mini js-claim-seed" data-handle="${esc(b.handle)}">认领</button>`;
       const hl = state.highlightId === b.handle.toLowerCase() ? "highlight" : "";
 
       return `
@@ -345,6 +348,19 @@
     showToast(`@${handle} 已冒泡认领，已排到最新冒泡第 1 位`);
   }
 
+  function copyText(text, okMsg) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text)
+        .then(() => showToast(okMsg))
+        .catch(() => showToast("复制失败，请检查剪贴板权限"));
+    }
+  }
+
+  function buildIntroText(targetHandle) {
+    const greet = targetHandle ? `Hi @${targetHandle}，` : "Hi，";
+    return `${greet}在「出海 Builder 墙」看到你的分享！我目前也在做 [你的方向/项目]，刚礼貌关注了你，很高兴认识同赛道的朋友，后面多交流。`;
+  }
+
   function copyDigest() {
     const list = getFiltered();
     const lines = ["#接龙", "出海 Builder 墙 · 短链目录（建议分批交流）", ""];
@@ -352,11 +368,7 @@
       const link = b.shortUrl || b.xUrl;
       lines.push(`${i + 1}. @${b.handle} ${link}`);
     });
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(lines.join("\n"))
-        .then(() => showToast(`已复制 ${list.length} 条短链接龙`))
-        .catch(() => showToast("复制失败"));
-    }
+    copyText(lines.join("\n"), `已复制 ${list.length} 条短链接龙`);
   }
 
   function bindEvents() {
@@ -391,6 +403,9 @@
     });
 
     els.copyDigestBtn.addEventListener("click", copyDigest);
+    els.copyIntroBtn.addEventListener("click", () => {
+      copyText(buildIntroText(""), "已复制礼貌自我介绍模板，发私信或推文下留言即可");
+    });
     els.openClaimBtn.addEventListener("click", () => openClaimModal(null));
     els.closeClaimBtn.addEventListener("click", closeClaimModal);
     els.cancelClaimBtn.addEventListener("click", closeClaimModal);
@@ -410,6 +425,11 @@
     els.list.addEventListener("click", (e) => {
       const claimBtn = e.target.closest(".js-claim-seed");
       if (claimBtn) return openClaimModal(claimBtn.dataset.handle);
+      const hiBtn = e.target.closest(".js-say-hi");
+      if (hiBtn) {
+        const h = hiBtn.dataset.handle;
+        return copyText(buildIntroText(h), `已复制给 @${h} 的打招呼文案，去主页发私信或推文下留言即可`);
+      }
       if (e.target.closest(".js-outbound")) {
         state.outboundClicks += 1;
         if (state.outboundClicks >= GUARD_LIMIT && !state.guardDismissed) {
