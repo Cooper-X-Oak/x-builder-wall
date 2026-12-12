@@ -46,6 +46,16 @@ export async function onRequestGet({ env, params }) {
   ).first();
   const totalCount = totalRow?.cnt || 0;
 
+  const peerRows = await env.DB.prepare(`
+    SELECT m.avatar_url
+    FROM ships s
+    JOIN members m ON LOWER(m.handle) = LOWER(s.handle)
+    WHERE s.status = 'active' AND COALESCE(m.avatar_url, '') != ''
+    ORDER BY COALESCE(NULLIF(s.bumped_at, ''), s.created_at) DESC
+    LIMIT 5
+  `).all();
+  const peerAvatars = (peerRows.results || []).map((r) => r.avatar_url).filter(Boolean);
+
   const handle = row ? row.handle : rawHandle;
   const displayName = (row && row.display_name) || handle;
   const bio = (row && row.bio) || "";
@@ -233,23 +243,91 @@ export async function onRequestGet({ env, params }) {
       transition:transform .14s ease, opacity .14s ease;
     }
     .btn-go:hover { opacity:0.9; transform:translateY(-1px); }
-    .wall-foot {
-      margin-top:18px;
+    .wall-cta {
+      width:100%;
+      max-width:460px;
+      margin-top:14px;
+      padding:12px 14px 12px 16px;
+      border-radius:16px;
+      background:rgba(255,255,255,0.78);
+      border:1px solid var(--line);
+      text-decoration:none;
+      color:var(--ink);
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:12px;
+      box-shadow:0 1px 3px rgba(24,23,21,0.03);
+      transition:background .15s ease, border-color .15s ease, transform .15s ease, box-shadow .15s ease;
+    }
+    .wall-cta:hover {
+      background:#ffffff;
+      border-color:var(--line-strong);
+      transform:translateY(-1px);
+      box-shadow:0 6px 20px rgba(24,23,21,0.06);
+    }
+    .wall-cta-left {
+      display:flex;
+      align-items:center;
+      gap:10px;
+      min-width:0;
+    }
+    .peer-stack {
       display:inline-flex;
       align-items:center;
-      gap:6px;
-      font-family:var(--mono);
-      font-size:12px;
-      color:var(--ink2);
-      text-decoration:none;
-      padding:6px 13px;
-      border-radius:999px;
-      background:rgba(255,255,255,0.68);
-      border:1px solid var(--line);
-      transition:background .14s ease, color .14s ease;
+      flex-shrink:0;
     }
-    .wall-foot:hover { background:#fff; color:var(--ink); }
-    .dot { width:6px; height:6px; border-radius:50%; background:#22c55e; }
+    .peer-ava {
+      width:24px;
+      height:24px;
+      border-radius:50%;
+      overflow:hidden;
+      border:2px solid #ffffff;
+      background:#e7e5e0;
+      margin-left:-7px;
+      box-shadow:0 1px 2px rgba(24,23,21,0.08);
+    }
+    .peer-ava:first-child { margin-left:0; }
+    .peer-ava img { width:100%; height:100%; object-fit:cover; display:block; }
+    .wall-cta-copy {
+      min-width:0;
+      display:flex;
+      flex-direction:column;
+      gap:1px;
+    }
+    .wall-cta-title {
+      font-size:13px;
+      font-weight:600;
+      color:var(--ink);
+      white-space:nowrap;
+      overflow:hidden;
+      text-overflow:ellipsis;
+    }
+    .wall-cta-sub {
+      font-size:11.5px;
+      color:var(--ink3);
+      white-space:nowrap;
+      overflow:hidden;
+      text-overflow:ellipsis;
+    }
+    .wall-cta-btn {
+      height:30px;
+      padding:0 12px;
+      border-radius:999px;
+      background:rgba(24,23,21,0.06);
+      color:var(--ink);
+      font-size:12px;
+      font-weight:600;
+      display:inline-flex;
+      align-items:center;
+      gap:4px;
+      flex-shrink:0;
+      transition:background .15s ease, color .15s ease;
+    }
+    .wall-cta:hover .wall-cta-btn {
+      background:var(--ink);
+      color:#ffffff;
+    }
   </style>
 </head>
 <body>
@@ -276,11 +354,15 @@ export async function onRequestGet({ env, params }) {
     </footer>
   </article>
 
-  <a class="wall-foot" href="/">
-    ${ICO_X}
-    <span class="dot"></span>
-    <span>${totalCount}</span>
-    ${ICO_ARROW}
+  <a class="wall-cta" href="/">
+    <div class="wall-cta-left">
+      ${peerAvatars.length > 0 ? `<div class="peer-stack">${peerAvatars.map((u) => `<span class="peer-ava"><img src="${esc(u)}" alt="" /></span>`).join("")}</div>` : ""}
+      <div class="wall-cta-copy">
+        <span class="wall-cta-title">生成你的零广告 X 名片</span>
+        <span class="wall-cta-sub">${totalCount} 位同行在墙上冒泡</span>
+      </div>
+    </div>
+    <span class="wall-cta-btn">去看看 ${ICO_ARROW}</span>
   </a>
 
   <script>
