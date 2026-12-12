@@ -93,36 +93,36 @@ export async function onRequestGet({ env, params }) {
     :root {
       color-scheme:light;
       --canvas:#f4f3ef;
-      --surface:#ffffff;
-      --surface-soft:rgba(255,255,255,0.78);
-      --ink:#181715;
+      --surface:rgba(255,255,255,0.88);
+      --surface-soft:rgba(255,255,255,0.76);
+      --ink:#141311;
       --ink-inv:#ffffff;
       --ink2:#57534e;
       --ink3:#9c958d;
-      --line:rgba(24,23,21,0.08);
-      --line-strong:rgba(24,23,21,0.14);
-      --hover:rgba(24,23,21,0.06);
+      --line:rgba(20,19,17,0.08);
+      --line-strong:rgba(20,19,17,0.16);
+      --hover:rgba(20,19,17,0.06);
       --ok:#16a34a;
       --ok-soft:#f0fdf4;
-      --shadow:0 2px 6px rgba(24,23,21,0.04), 0 18px 44px rgba(24,23,21,0.07);
+      --shadow:0 2px 8px rgba(20,19,17,0.05), 0 18px 46px rgba(20,19,17,0.08);
       --font:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
       --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
     }
     :root[data-theme="dark"] {
       color-scheme:dark;
-      --canvas:#111110;
-      --surface:#1b1a18;
-      --surface-soft:rgba(27,26,24,0.86);
-      --ink:#f4f3ef;
-      --ink-inv:#111110;
+      --canvas:#0b0b0a;
+      --surface:rgba(24,23,21,0.84);
+      --surface-soft:rgba(24,23,21,0.78);
+      --ink:#f5f4f0;
+      --ink-inv:#0b0b0a;
       --ink2:#a8a29e;
       --ink3:#78716c;
-      --line:rgba(244,243,239,0.08);
-      --line-strong:rgba(244,243,239,0.16);
-      --hover:rgba(244,243,239,0.08);
+      --line:rgba(245,244,240,0.09);
+      --line-strong:rgba(245,244,240,0.18);
+      --hover:rgba(245,244,240,0.08);
       --ok:#4ade80;
       --ok-soft:rgba(74,222,128,0.14);
-      --shadow:0 2px 8px rgba(0,0,0,0.32), 0 18px 44px rgba(0,0,0,0.36);
+      --shadow:0 4px 14px rgba(0,0,0,0.4), 0 22px 50px rgba(0,0,0,0.48);
     }
     * { box-sizing:border-box; }
     body {
@@ -138,6 +138,8 @@ export async function onRequestGet({ env, params }) {
       padding:24px 16px;
       -webkit-font-smoothing:antialiased;
     }
+    .dot-field { position:fixed; inset:0; width:100%; height:100%; pointer-events:none; z-index:0; }
+    .card, .wall-cta { position:relative; z-index:1; backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); }
     .card {
       width:100%;
       max-width:460px;
@@ -354,6 +356,7 @@ export async function onRequestGet({ env, params }) {
   </style>
 </head>
 <body>
+  <canvas class="dot-field" id="dotField" aria-hidden="true"></canvas>
   <article class="card">
     <header class="head">
       <a class="ava" id="avaLink" href="${esc(profileUrl)}" rel="noopener noreferrer" data-initial="${initial}">
@@ -421,6 +424,39 @@ export async function onRequestGet({ env, params }) {
           }catch(_){}
         }
       });
+      var cv = document.getElementById('dotField');
+      if(cv && cv.getContext){
+        var rm = window.matchMedia && window.matchMedia('(prefers-reduced-motion:reduce)').matches;
+        var cx = cv.getContext('2d'), GAP = 26, W = 0, H = 0, dots = [];
+        var m = {x:-9999,y:-9999,px:-9999,py:-9999,vx:0,vy:0};
+        var setup = function(){
+          var dpr = Math.min(window.devicePixelRatio||1, 2);
+          W = window.innerWidth; H = window.innerHeight;
+          cv.width = W*dpr; cv.height = H*dpr; cx.setTransform(dpr,0,0,dpr,0,0);
+          dots = [];
+          for(var y=GAP/2;y<H+GAP;y+=GAP) for(var x=GAP/2;x<W+GAP;x+=GAP) dots.push({hx:x,hy:y,x:x,y:y,vx:0,vy:0});
+        };
+        setup(); window.addEventListener('resize', setup);
+        window.addEventListener('pointermove', function(e){ m.x=e.clientX; m.y=e.clientY; }, {passive:true});
+        document.addEventListener('mouseleave', function(){ m.x=m.y=-9999; });
+        var frame = function(){
+          var dk = document.documentElement.dataset.theme === 'dark';
+          var rgb = dk ? '245,244,240' : '24,23,21';
+          var baseA = dk ? 0.13 : 0.11, maxA = dk ? 0.85 : 0.55;
+          if(m.px>-9000){m.vx=m.x-m.px;m.vy=m.y-m.py;}else{m.vx=0;m.vy=0;}
+          m.px=m.x;m.py=m.y; cx.clearRect(0,0,W,H);
+          for(var i=0;i<dots.length;i++){
+            var d=dots[i], dx=d.x-m.x, dy=d.y-m.y, dist=Math.hypot(dx,dy);
+            if(dist<165 && dist>0.01){var f=1-dist/165, f2=f*f; d.vx+=dx/dist*f2*2.4+m.vx*f2*0.2; d.vy+=dy/dist*f2*2.4+m.vy*f2*0.2;}
+            d.vx+=(d.hx-d.x)*0.045; d.vy+=(d.hy-d.y)*0.045; d.vx*=0.84; d.vy*=0.84; d.x+=d.vx; d.y+=d.vy;
+            var off=Math.min(Math.hypot(d.x-d.hx,d.y-d.hy),28);
+            cx.fillStyle='rgba('+rgb+','+Math.min(baseA+off*0.025,maxA).toFixed(3)+')';
+            cx.beginPath(); cx.arc(d.x,d.y,1.05+off*0.08,0,6.283); cx.fill();
+          }
+          if(!rm) requestAnimationFrame(frame);
+        };
+        frame();
+      }
     })();
   </script>
 </body>

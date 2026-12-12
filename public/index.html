@@ -9,6 +9,8 @@
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
+  <canvas class="dot-field" id="dotField" aria-hidden="true"></canvas>
+
   <header class="topbar">
     <div class="shell topbar-inner">
       <div class="brand" aria-label="X Builders">
@@ -36,10 +38,23 @@
     </div>
   </header>
 
-  <main class="shell">
-    <!-- 首屏唯一视觉重心：粘贴推文链接 → 冒泡 + 零广告个人页 -->
+  <main class="shell page-main">
+    <!-- 极简印刷级 Hero 标语 -->
+    <section class="hero-head">
+      <h1 class="hero-title">
+        <span>贴一条推文，</span><span class="hero-stroke">冒泡并拿零广告名片。</span>
+      </h1>
+    </section>
+
+    <!-- 首屏核心交互舱：带 3 段通关微进度条 -->
     <section class="composer-wrap" aria-label="粘贴推文冒泡">
       <form id="submitForm" class="composer-box">
+        <div class="composer-segs" aria-hidden="true">
+          <span class="seg" id="seg1"></span>
+          <span class="seg" id="seg2"></span>
+          <span class="seg" id="seg3"></span>
+        </div>
+
         <div class="composer-main">
           <span class="composer-ico" aria-hidden="true">
             <svg viewBox="0 0 24 24" width="15" height="15"><path fill="currentColor" d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
@@ -50,7 +65,7 @@
             class="composer-input"
             required
             autocomplete="off"
-            placeholder="贴一条你的 X 推文链接，冒泡并生成零广告分享页..."
+            placeholder="x.com/yourhandle/status/..."
             aria-label="粘贴 X 推文链接"
           />
           <button type="submit" class="composer-submit" id="submitBtn" aria-label="冒泡" title="冒泡 ↑">

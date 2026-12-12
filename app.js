@@ -46,6 +46,9 @@
     memberGrid: document.getElementById("memberGrid"),
     emptyState: document.getElementById("emptyState"),
     submitForm: document.getElementById("submitForm"),
+    seg1: document.getElementById("seg1"),
+    seg2: document.getElementById("seg2"),
+    seg3: document.getElementById("seg3"),
     composerExtra: document.getElementById("composerExtra"),
     fXUrl: document.getElementById("fXUrl"),
     fSummary: document.getElementById("fSummary"),
@@ -405,6 +408,13 @@
       els.previewShareReadyLink.textContent = shareUrl;
       els.previewShareReadyLink.href = shareUrl;
       els.shareReadyBox.classList.remove("hidden");
+      els.shareReadyBox.classList.remove("pop");
+      void els.shareReadyBox.offsetWidth;
+      els.shareReadyBox.classList.add("pop");
+      if (els.seg1) els.seg1.classList.add("on");
+      if (els.seg2) els.seg2.classList.add("on");
+      if (els.seg3) els.seg3.classList.remove("on");
+      els.submitForm.classList.remove("is-ready");
       showToast(`@${data.handle} 已冒泡 ↑`);
     } catch (_) {
       els.submitError.textContent = "网络失败";
@@ -492,14 +502,22 @@
       if (!me.inviteCode) revealComposerExtra();
     });
     els.fXUrl.addEventListener("input", () => {
-      if (els.fXUrl.value.trim() && !els.fXUrl.value.includes("/status/")) {
+      const val = els.fXUrl.value.trim();
+      const looksValid = /(?:x\.com|twitter\.com)\/[A-Za-z0-9_]{1,15}/i.test(val) || /^@?[A-Za-z0-9_]{2,15}$/.test(val);
+      if (els.seg1) els.seg1.classList.toggle("on", looksValid);
+      els.submitForm.classList.toggle("is-ready", looksValid);
+      if (val && !val.includes("/status/")) {
         revealComposerExtra();
       }
     });
     els.submitForm.addEventListener("submit", handleSubmit);
     els.copyShareReadyBtn.addEventListener("click", () => {
       copyWithFallback(els.previewShareReadyLink.href, "已复制分享链接", () => {
+        if (els.seg3) els.seg3.classList.add("on");
         els.copyShareReadyBtn.textContent = "✓ 已复制";
+        els.copyShareReadyBtn.classList.remove("pop");
+        void els.copyShareReadyBtn.offsetWidth;
+        els.copyShareReadyBtn.classList.add("pop");
         setTimeout(() => { els.copyShareReadyBtn.textContent = "复制链接"; }, 1400);
       });
     });
@@ -559,8 +577,92 @@
     }
   }
 
+  function initDotField() {
+    const cv = document.getElementById("dotField");
+    if (!cv || !cv.getContext) return;
+    const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const cx = cv.getContext("2d");
+    const GAP = 26;
+    let W = 0;
+    let H = 0;
+    let dots = [];
+    const m = { x: -9999, y: -9999, px: -9999, py: -9999, vx: 0, vy: 0 };
+
+    function setup() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      W = window.innerWidth;
+      H = window.innerHeight;
+      cv.width = W * dpr;
+      cv.height = H * dpr;
+      cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      dots = [];
+      for (let y = GAP / 2; y < H + GAP; y += GAP) {
+        for (let x = GAP / 2; x < W + GAP; x += GAP) {
+          dots.push({ hx: x, hy: y, x, y, vx: 0, vy: 0 });
+        }
+      }
+    }
+
+    setup();
+    window.addEventListener("resize", setup);
+    window.addEventListener("pointermove", (e) => { m.x = e.clientX; m.y = e.clientY; }, { passive: true });
+    document.addEventListener("mouseleave", () => { m.x = m.y = -9999; });
+
+    function frame() {
+      const isDark = document.documentElement.dataset.theme === "dark";
+      const rgb = isDark ? "245,244,240" : "24,23,21";
+      const baseA = isDark ? 0.13 : 0.11;
+      const maxA = isDark ? 0.85 : 0.55;
+      const R = 165;
+      const PUSH = 2.4;
+      const DRAG = 0.2;
+      const K = 0.045;
+      const DAMP = 0.84;
+
+      if (m.px > -9000) {
+        m.vx = m.x - m.px;
+        m.vy = m.y - m.py;
+      } else {
+        m.vx = 0;
+        m.vy = 0;
+      }
+      m.px = m.x;
+      m.py = m.y;
+
+      cx.clearRect(0, 0, W, H);
+      for (let i = 0; i < dots.length; i++) {
+        const d = dots[i];
+        const dx = d.x - m.x;
+        const dy = d.y - m.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist < R && dist > 0.01) {
+          const f = 1 - dist / R;
+          const f2 = f * f;
+          d.vx += (dx / dist) * f2 * PUSH + m.vx * f2 * DRAG;
+          d.vy += (dy / dist) * f2 * PUSH + m.vy * f2 * DRAG;
+        }
+        d.vx += (d.hx - d.x) * K;
+        d.vy += (d.hy - d.y) * K;
+        d.vx *= DAMP;
+        d.vy *= DAMP;
+        d.x += d.vx;
+        d.y += d.vy;
+
+        const off = Math.min(Math.hypot(d.x - d.hx, d.y - d.hy), 28);
+        const alpha = Math.min(baseA + off * 0.025, maxA);
+        cx.fillStyle = `rgba(${rgb},${alpha.toFixed(3)})`;
+        cx.beginPath();
+        cx.arc(d.x, d.y, 1.05 + off * 0.08, 0, 6.283);
+        cx.fill();
+      }
+      if (!reduced) window.requestAnimationFrame(frame);
+    }
+    frame();
+  }
+
   captureUrlCode();
   initTheme();
+  initDotField();
   initComposer();
   state.wavedSet = new Set(readJson(WAVED_KEY, []));
   bindEvents();
