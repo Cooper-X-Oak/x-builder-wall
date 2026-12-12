@@ -1,0 +1,179 @@
+import {
+  HANDLE_RE,
+  TWEET_URL_RE,
+  checkInviteCode,
+  fetchFxTwitter,
+  getIsoWeek,
+  jsonResponse
+} from "../_lib/utils.js";
+
+const PROFILE_URL_RE = /^https?:\/\/(?:www\.)?(?:x\.com|twitter\.com)\/([A-Za-z0-9_]{1,15})(?:[/?#].*)?$/i;
+const RESERVED = new Set(["home", "explore", "notifications", "messages", "i", "search", "settings", "compose", "intent", "share", "hashtag", "status"]);
+
+export async function onRequestGet({ env }) {
+  // Visual Loop 1 & 2: tweets rank above bare profiles; helpful_count gives up to +2.5h gentle boost
+  const sql = `
+    SELECT
+      s.id, s.handle, s.tweet_url, s.tweet_id, s.summary, s.tweet_text,
+      s.click_count, s.wave_count, s.latest_wavers,
+      s.init_likes, s.init_replies, s.init_views,
+      s.curr_likes, s.curr_replies, s.curr_views,
+      COALESCE(NULLIF(s.bumped_at, ''), s.created_at) AS bumped_at,
+      m.display_name, m.bio, m.avatar_url, m.followers, m.helpful_count
+    FROM ships s
+    JOIN members m ON LOWER(m.handle) = LOWER(s.handle)
+    WHERE s.status = 'active'
+    ORDER BY
+      CASE WHEN COALESCE(s.tweet_id, '') != '' THEN 1 ELSE 0 END DESC,
+      (CAST(strftime('%s', COALESCE(NULLIF(s.bumped_at, ''), s.created_at)) AS INTEGER) + MIN(COALESCE(m.helpful_count, 0), 5) * 1800) DESC
+    LIMIT 200
+  `;
+  const res = await env.DB.prepare(sql).all();
+  const rows = res.results || [];
+
+  const items = rows.map((s) => {
+    let latestWavers = [];
+    try {
+      latestWavers = JSON.parse(s.latest_wavers || "[]");
+      if (!Array.isArray(latestWavers)) latestWavers = [];
+    } catch (_) {
+      latestWavers = [];
+    }
+    const likes = s.curr_likes || s.init_likes || 0;
+    const replies = s.curr_replies || s.init_replies || 0;
+    const views = s.curr_views || s.init_views || 0;
+
+    return {
+      id: s.id,
+      handle: s.handle,
+      displayName: s.display_name || s.handle,
+      bio: s.bio || "",
+      avatarUrl: s.avatar_url || "",
+      followers: s.followers || 0,
+      helpfulCount: s.helpful_count || 0,
+      xUrl: s.tweet_url || `https://x.com/${s.handle}`,
+      isTweet: Boolean(s.tweet_id),
+      tweetId: s.tweet_id || "",
+      summary: s.summary || "",
+      tweetText: s.tweet_text || "",
+      likes,
+      replies,
+      views,
+      deltaLikes: Math.max(0, likes - (s.init_likes || 0)),
+      deltaReplies: Math.max(0, replies - (s.init_replies || 0)),
+      deltaViews: Math.max(0, views - (s.init_views || 0)),
+      clickCount: s.click_count || 0,
+      waveCount: s.wave_count || 0,
+      latestWavers,
+      bumpedAt: s.bumped_at
+    };
+  });
+
+  return jsonResponse({ mode: "live-d1", items });
+}
+
+export async function onRequestPost({ request, env }) {
+  if (!checkInviteCode(request, env)) {
+    return jsonResponse({ error: "口令不对" }, 403);
+  }
+
+  let body;
+  try {
+    body = await request.json();
+  } catch (_) {
+    return jsonResponse({ error: "参数错误" }, 400);
+  }
+
+  const rawUrl = String(body.xUrl || "").trim();
+  const summary = String(body.summary || "").trim().slice(0, 140);
+
+  let handle = "";
+  let tweetId = "";
+  let xUrl = "";
+
+  const mTweet = TWEET_URL_RE.exec(rawUrl);
+  if (mTweet) {
+    handle = mTweet[1];
+    tweetId = mTweet[2];
+    xUrl = `https://x.com/${handle}/status/${tweetId}`;
+  } else {
+    const mProfile = PROFILE_URL_RE.exec(rawUrl);
+    if (mProfile) {
+      handle = mProfile[1];
+      xUrl = `https://x.com/${handle}`;
+    } else {
+      const bare = rawUrl.replace(/^@/, "");
+      if (HANDLE_RE.test(bare)) {
+        handle = bare;
+        xUrl = `https://x.com/${handle}`;
+      }
+    }
+  }
+
+  if (!handle || RESERVED.has(handle.toLowerCase())) {
+    return jsonResponse({ error: "请输入有效的 X 链接或 @handle" }, 400);
+  }
+
+  // Automatically pull real Bio, avatar, tweet text & initial metrics snapshot when a tweet URL is posted
+  let fx = { ok: false };
+  if (tweetId) {
+    fx = await fetchFxTwitter(handle, tweetId);
+  }
+
+  const now = new Date().toISOString();
+  const week = getIsoWeek();
+  const displayName = fx.ok && fx.authorName ? fx.authorName : handle;
+  const bio = fx.ok ? fx.bio : "";
+  const avatarUrl = fx.ok ? fx.avatarUrl : "";
+  const followers = fx.ok ? fx.followers : 0;
+  const tweetText = fx.ok ? fx.tweetText : "";
+  const likes = fx.ok ? fx.likes : 0;
+  const replies = fx.ok ? fx.replies : 0;
+  const views = fx.ok ? fx.views : 0;
+
+  const existing = await env.DB.prepare(
+    "SELECT id, tweet_id, COALESCE(NULLIF(bumped_at, ''), created_at) AS bumped_at FROM ships WHERE LOWER(handle) = LOWER(?) AND status = 'active' ORDER BY COALESCE(NULLIF(bumped_at, ''), created_at) DESC LIMIT 1"
+  ).bind(handle).first();
+
+  const shipId = existing ? existing.id : `ship-${handle.toLowerCase()}-intro`;
+  const isNewTweet = !existing || (Boolean(tweetId) && tweetId !== (existing.tweet_id || ""));
+  const nextBumpedAt = isNewTweet ? now : existing.bumped_at;
+
+  const stmts = [
+    env.DB.prepare(`
+      INSERT INTO members (handle, display_name, stage, tag, blue_v, x_url, short_url, ship_count, helpful_count, bio, avatar_url, followers, created_at)
+      VALUES (?, ?, '', '', 0, ?, '', 1, 0, ?, ?, ?, ?)
+      ON CONFLICT(handle) DO UPDATE SET
+        display_name = CASE WHEN excluded.display_name != excluded.handle THEN excluded.display_name ELSE members.display_name END,
+        x_url = excluded.x_url,
+        bio = CASE WHEN excluded.bio != '' THEN excluded.bio ELSE members.bio END,
+        avatar_url = CASE WHEN excluded.avatar_url != '' THEN excluded.avatar_url ELSE members.avatar_url END,
+        followers = CASE WHEN excluded.followers > 0 THEN excluded.followers ELSE members.followers END
+    `).bind(handle, displayName, `https://x.com/${handle}`, bio, avatarUrl, followers, now)
+  ];
+
+  if (existing) {
+    stmts.push(
+      env.DB.prepare(`
+        UPDATE ships
+        SET week = ?, tweet_url = ?, tweet_id = ?, summary = ?, tweet_text = ?,
+            init_likes = CASE WHEN ? THEN ? ELSE init_likes END,
+            init_replies = CASE WHEN ? THEN ? ELSE init_replies END,
+            init_views = CASE WHEN ? THEN ? ELSE init_views END,
+            curr_likes = ?, curr_replies = ?, curr_views = ?,
+            last_refreshed_at = ?, bumped_at = ?
+        WHERE id = ?
+      `).bind(week, xUrl, tweetId, summary, tweetText, isNewTweet ? 1 : 0, likes, isNewTweet ? 1 : 0, replies, isNewTweet ? 1 : 0, views, likes, replies, views, now, nextBumpedAt, shipId)
+    );
+  } else {
+    stmts.push(
+      env.DB.prepare(`
+        INSERT INTO ships (id, handle, week, tweet_url, tweet_id, product_url, summary, tweet_text, ask_type, ask, reply_count, click_count, wave_count, latest_wavers, init_likes, init_replies, init_views, curr_likes, curr_replies, curr_views, last_refreshed_at, pinned, status, created_at, bumped_at)
+        VALUES (?, ?, ?, ?, ?, '', ?, ?, '', '', 0, 0, 0, '[]', ?, ?, ?, ?, ?, ?, ?, 0, 'active', ?, ?)
+      `).bind(shipId, handle, week, xUrl, tweetId, summary, tweetText, likes, replies, views, likes, replies, views, now, now, now)
+    );
+  }
+
+  await env.DB.batch(stmts);
+  return jsonResponse({ ok: true, id: shipId, handle, enriched: fx.ok, bumped: isNewTweet }, existing ? 200 : 201);
+}

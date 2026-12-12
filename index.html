@@ -3,203 +3,79 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>熠辉出海群 · Ship 与互评广场</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f1419'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='%23ffffff' font-family='monospace' font-size='15' font-weight='700'%3ESW%3C/text%3E%3C/svg%3E" />
+  <title>X · Builders</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f1419'/%3E%3Cpath d='M18.2 14.3L24.5 7h-1.5l-5.5 6.3L13.1 7H8l6.6 9.6L8 24.3h1.5l5.8-6.7 4.6 6.7H25l-6.8-10zm-2 2.4l-.7-1-5.3-7.6h2.3l4.3 6.1.7 1 5.6 8h-2.3l-4.6-6.5z' fill='%23ffffff'/%3E%3C/svg%3E" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
   <header class="topbar">
     <div class="shell topbar-inner">
-      <div class="brand">
-        <span class="brand-badge">熠辉出海群</span>
-        <span class="brand-name">Ship 与互评广场</span>
+      <div class="brand" aria-label="X Builders">
+        <svg class="brand-logo" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+          <path fill="currentColor" d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
+        </svg>
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span class="brand-count" id="totalCount"></span>
       </div>
-      <div class="topbar-actions">
-        <button type="button" class="btn-ghost" id="openDigestBtn">生成周报</button>
-        <button type="button" class="btn-solid" id="openSubmitBtn">+ 发布本周 Ship</button>
+
+      <div class="topbar-right">
+        <div class="search-wrap">
+          <svg class="search-ico" viewBox="0 0 20 20" width="14" height="14" aria-hidden="true">
+            <path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M9 15a6 6 0 1 0 0-12 6 6 0 0 0 0 12zm8 2-3.6-3.6"/>
+          </svg>
+          <input type="search" id="searchInput" class="search-clean" placeholder="@handle" aria-label="搜索" />
+        </div>
+        <button type="button" class="btn-add" id="openSubmitBtn" aria-label="发布或更新" title="发布 / 更新">
+          <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
+            <path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M10 4v12M4 10h12"/>
+          </svg>
+        </button>
       </div>
     </div>
   </header>
 
   <main class="shell">
-    <section class="hero-strip">
-      <div class="hero-left">
-        <p class="hero-desc">只放本周真实交付、干货推文与具体求反馈问题。不搞互粉接龙，不污染 X 主页，真互动换真曝光。</p>
-      </div>
-      <div class="hero-stats" id="heroStats"></div>
-    </section>
+    <div class="receipt-pill hidden" id="receiptBar"></div>
 
-    <div class="toolbar">
-      <nav class="tabs" role="tablist" aria-label="视图切换">
-        <button type="button" class="tab active" data-view="ships" role="tab" aria-selected="true">
-          本周 Ship <span class="tab-count" id="shipCount">0</span>
-        </button>
-        <button type="button" class="tab" data-view="directory" role="tab" aria-selected="false">
-          群友索引 <span class="tab-count" id="dirCount">0</span>
-        </button>
-      </nav>
-
-      <div class="toolbar-right">
-        <select id="weekSelect" class="select-clean" aria-label="按周次切换">
-          <option value="CURRENT">本周 (2026-W50)</option>
-          <option value="ALL">全部历史</option>
-        </select>
-        <select id="stageSelect" class="select-clean" aria-label="按阶段筛选">
-          <option value="ALL">全部阶段</option>
-          <option value="0-500 起步">0-500 起步</option>
-          <option value="500-2k 爬坡">500-2k 爬坡</option>
-          <option value="蓝 V 实战">蓝 V 实战</option>
-        </select>
-        <select id="tagSelect" class="select-clean" aria-label="按赛道筛选">
-          <option value="ALL">全部赛道</option>
-          <option value="AI 工具">AI 工具</option>
-          <option value="独立开发">独立开发</option>
-          <option value="蓝 V 运营">蓝 V 运营</option>
-          <option value="内容创作">内容创作</option>
-          <option value="出海增长">出海增长</option>
-        </select>
-        <input type="search" id="searchInput" class="search-clean" placeholder="搜 @handle / 内容 / Ask" />
-      </div>
-    </div>
-
-    <!-- 主视图 1：Ship 与互评流 -->
-    <section id="shipsView">
-      <div class="queue-bar">
-        <span id="queueProgress">今日已回复 0 / 0 条（本地记录进度，帮你每天 10 分钟高效互评）</span>
-        <label class="toggle-inline">
-          <input type="checkbox" id="hideRepliedToggle" />
-          <span>隐藏已评</span>
-        </label>
-      </div>
-      <div class="ship-feed" id="shipFeed" aria-live="polite"></div>
-    </section>
-
-    <!-- 主视图 2：群友索引 -->
-    <section id="directoryView" class="hidden">
-      <div class="dir-hint">
-        <span>共收录群内公开分享过 X 主页的成员。想出现在主广场？点右上角「发布本周 Ship」提交 1 条本周真进展即可。</span>
-      </div>
-      <ul class="dir-list" id="dirList"></ul>
-    </section>
+    <ul class="feed-list" id="cardList" aria-live="polite"></ul>
 
     <div class="empty-state hidden" id="emptyState">
-      <p>当前筛选条件下没有内容</p>
-      <button type="button" class="btn-ghost" id="resetFilterBtn">重置筛选</button>
+      <span class="empty-ico">∅</span>
     </div>
-
-    <footer class="foot-note">
-      <span>由熠辉出海群成员维护 · 所有提交通过公开 GitHub Issue / 群同步 CLI 真实落库，全员可见</span>
-      <a href="https://github.com/Cooper-X-Oak/x-builder-wall" target="_blank" rel="noopener noreferrer">源码与数据仓 ↗</a>
-    </footer>
   </main>
 
-  <!-- 发布本周 Ship 弹窗（真共享投稿：GitHub Issue / 标准化群投稿） -->
+  <!-- 极简 3 字段弹窗 -->
   <div class="modal-backdrop hidden" id="submitModal" role="dialog" aria-modal="true" aria-labelledby="submitModalTitle">
     <div class="modal-panel">
       <div class="modal-head">
-        <div>
-          <h2 id="submitModalTitle">发布本周 Ship / 冒泡</h2>
-          <p>免 X 授权登录、无需发校验广告推文。提交后进入公开同步队列，自动入选周五群报与 X 联合曝光 Thread。</p>
-        </div>
+        <h2 id="submitModalTitle">
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
+        </h2>
         <button type="button" class="modal-close" id="closeSubmitBtn" aria-label="关闭">&times;</button>
       </div>
 
       <form id="submitForm" class="clean-form">
-        <div class="form-row-2">
-          <label class="field">
-            <span>X Handle（不含 @）*</span>
-            <input type="text" id="sHandle" required placeholder="yescooocooper" pattern="[A-Za-z0-9_]{1,15}" />
-          </label>
-          <label class="field">
-            <span>本周推文链接（含 /status/）*</span>
-            <input type="url" id="sTweetUrl" required placeholder="https://x.com/yourhandle/status/..." />
-          </label>
-        </div>
-
-        <label class="field">
-          <span>一句话交代本周交付了什么 / 写了什么干货 *</span>
-          <textarea id="sSummary" rows="2" required maxlength="140" placeholder="例如：开源了把 Google Flow 图像视频转 API 的小工具，免手动点浏览器"></textarea>
-        </label>
-
-        <label class="field">
-          <span>你想让同行在评论区帮你看什么？（具体问题）*</span>
-          <input type="text" id="sAsk" required maxlength="100" placeholder="例如：定价 $9 还是 $19 合适？或者帮测下首页首屏够不够直观" />
-        </label>
-
-        <div class="form-row-3">
-          <label class="field">
-            <span>阶段（可选）</span>
-            <select id="sStage">
-              <option value="0-500 起步">0-500 起步</option>
-              <option value="500-2k 爬坡">500-2k 爬坡</option>
-              <option value="蓝 V 实战">蓝 V 实战</option>
-            </select>
-          </label>
-          <label class="field">
-            <span>赛道（可选）</span>
-            <select id="sTag">
-              <option value="AI 工具">AI 工具</option>
-              <option value="独立开发">独立开发</option>
-              <option value="蓝 V 运营">蓝 V 运营</option>
-              <option value="内容创作">内容创作</option>
-              <option value="出海增长">出海增长</option>
-            </select>
-          </label>
-          <label class="field">
-            <span>Ask 标签</span>
-            <select id="sAskType">
-              <option value="求首评">求首评</option>
-              <option value="求实测">求实测</option>
-              <option value="求拍砖">求拍砖</option>
-              <option value="招内测">招内测</option>
-              <option value="找合作">找合作</option>
-              <option value="聊经验">聊经验</option>
-            </select>
-          </label>
-        </div>
-
-        <div class="form-row-2">
-          <label class="field">
-            <span>称呼（可选，默认用 Handle）</span>
-            <input type="text" id="sName" placeholder="coooocooper" maxlength="32" />
-          </label>
-          <label class="field">
-            <span>产品 / GitHub 链接（可选）</span>
-            <input type="url" id="sProductUrl" placeholder="https://github.com/..." />
-          </label>
-        </div>
+        <input type="text" id="fXUrl" required placeholder="https://x.com/handle 或推文链接" aria-label="X 链接" />
+        <textarea id="fSummary" rows="2" maxlength="140" placeholder="一句话（可选）" aria-label="一句话"></textarea>
+        <input type="text" id="fInviteCode" required placeholder="口令" maxlength="16" aria-label="口令" />
 
         <div class="form-error hidden" id="submitError"></div>
 
         <div class="modal-foot">
-          <button type="button" class="btn-ghost" id="copyShipMarkdownBtn">无 GitHub？复制文本发群里</button>
-          <button type="submit" class="btn-solid">通过 GitHub Issue 公开提交 ↗</button>
+          <button type="submit" class="btn-solid" id="submitBtn">↗</button>
         </div>
       </form>
     </div>
   </div>
 
-  <!-- 每周周报生成弹窗（群主微信群报 + 蓝 V X Thread 草稿） -->
-  <div class="modal-backdrop hidden" id="digestModal" role="dialog" aria-modal="true" aria-labelledby="digestModalTitle">
-    <div class="modal-panel">
-      <div class="modal-head">
-        <div>
-          <h2 id="digestModalTitle">一键生成本周群报 &amp; X 联合曝光草稿</h2>
-          <p>微信群报全场仅含 1 条安全短链（不炸群）；X Thread 用于周五联合 @ 所有本周交付者互相推流。</p>
-        </div>
-        <button type="button" class="modal-close" id="closeDigestBtn" aria-label="关闭">&times;</button>
-      </div>
-
-      <div class="digest-tabs">
-        <button type="button" class="pill active" data-digest="wechat">微信群每周精选报（安全单链）</button>
-        <button type="button" class="pill" data-digest="xthread">X 周五联合曝光 Thread</button>
-      </div>
-
-      <pre class="digest-preview" id="digestPreview"></pre>
-
-      <div class="modal-foot">
-        <button type="button" class="btn-ghost" id="closeDigestFootBtn">关闭</button>
-        <button type="button" class="btn-solid" id="copyDigestTextBtn">复制当前周报</button>
+  <!-- 微信内点击外链辅助面板 -->
+  <div class="sheet-backdrop hidden" id="wxSheet" role="dialog" aria-modal="true">
+    <div class="sheet-panel">
+      <div class="sheet-title" id="wxSheetTitle">@handle</div>
+      <div class="sheet-actions">
+        <button type="button" class="btn-solid sheet-btn" id="wxCopyGoBtn">复制链接去 X App</button>
+        <a class="btn-ghost sheet-btn" id="wxDirectGoLink" href="#" target="_blank" rel="noopener noreferrer">直接打开 ↗</a>
+        <button type="button" class="btn-text sheet-cancel" id="wxCancelBtn">取消</button>
       </div>
     </div>
   </div>

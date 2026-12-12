@@ -1,0 +1,16 @@
+.git
+.gitignore
+.env.sync
+.dev.vars
+.wrangler
+node_modules
+scripts
+migrations
+data/solitaire.txt
+data/weekly_digest.txt
+package.json
+package-lock.json
+wrangler.toml
+wall-sync.cmd
+README.md
+ARCHITECTURE.md

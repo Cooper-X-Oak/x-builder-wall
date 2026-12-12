@@ -1,4 +1,9 @@
 .env.sync
+.dev.vars
+.wrangler/
+node_modules/
 data/solitaire.txt
+data/weekly_digest.txt
 *.preview.png
+demo-bubble.mp4
 __pycache__/

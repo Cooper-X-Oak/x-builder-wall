@@ -1,7 +1,7 @@
 # x-builder-wall · 实时后端演进架构规格（Stage 2）
 
-> 状态：**已锁定规格，等待 7 天静态版验证达标后启动开发**
-> 线上验证地址：https://cooper-x-oak.github.io/x-builder-wall/（群短链：https://tinyurl.com/264mjrmn）
+> 状态：**Stage 2 开发中（已因“价值归因与反馈回流断层”新证据切为 4B，直接落地 Cloudflare Pages + Functions + D1）**
+> 静态过渡地址：https://cooper-x-oak.github.io/x-builder-wall/
 
 ---
 
@@ -57,6 +57,7 @@ CREATE TABLE IF NOT EXISTS ships (
   ask_type     TEXT NOT NULL,
   ask          TEXT NOT NULL,
   reply_count  INTEGER NOT NULL DEFAULT 0,
+  click_count  INTEGER NOT NULL DEFAULT 0,
   pinned       INTEGER NOT NULL DEFAULT 0,
   status       TEXT NOT NULL DEFAULT 'active', -- active | hidden
   created_at   TEXT NOT NULL
@@ -71,6 +72,14 @@ CREATE TABLE IF NOT EXISTS endorsements (
   note         TEXT NOT NULL, -- >= 15 字公开反馈
   created_at   TEXT NOT NULL,
   UNIQUE(ship_id, from_handle)
+);
+
+CREATE TABLE IF NOT EXISTS click_logs (
+  ship_id      TEXT NOT NULL REFERENCES ships(id),
+  visitor_hash TEXT NOT NULL, -- SHA256(IP + UA + UTC_DATE)
+  target       TEXT NOT NULL, -- reply | product | profile | tweet
+  created_at   TEXT NOT NULL,
+  PRIMARY KEY (ship_id, visitor_hash, target)
 );
 ```
 
@@ -92,6 +101,8 @@ CREATE TABLE IF NOT EXISTS endorsements (
    - 服务端按周严格切片生成：
      - `wechat`：安全单链微信群报（仅底部 1 条广场短链）；
      - `xthread`：周五蓝 V 联合曝光 Thread（自动致谢本周 `helpful_count` Top 成员）。
-5. **`POST /api/admin/moderate`**
+5. **`GET /go/:shipId?to=reply|tweet|product|profile`**
+   - 过滤爬虫 UA → 计算 `SHA256(IP + UA + UTC_DATE)` 写入 `click_logs`（单日去重）→ 原子递增 `ships.click_count` → 302 跳转目标页。
+6. **`POST /api/admin/moderate`**
    - Header：`X-Admin-Token`。
-   - Body：`{ action: "pin"|"unpin"|"hide"|"rotate_code", shipId?, newCode? }`。
+   - Body：`{ action: "pin"|"unpin"|"hide"|"restore", shipId }`。

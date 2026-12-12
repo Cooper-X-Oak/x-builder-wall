@@ -1,0 +1,15 @@
+{
+  "name": "x-builder-wall",
+  "version": "2.0.0",
+  "private": true,
+  "description": "熠辉出海群 · Ship 与互评广场 (Cloudflare Pages + Functions + D1)",
+  "scripts": {
+    "db:migrate:local": "wrangler d1 migrations apply x-builder-wall-db --local",
+    "db:migrate:remote": "wrangler d1 migrations apply x-builder-wall-db --remote",
+    "dev": "wrangler pages dev public --port 8788",
+    "deploy": "wrangler pages deploy public --project-name=x-builder-wall"
+  },
+  "devDependencies": {
+    "wrangler": "^3.99.0"
+  }
+}

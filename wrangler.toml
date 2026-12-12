@@ -1,0 +1,13 @@
+name = "x-builder-wall"
+compatibility_date = "2025-01-01"
+pages_build_output_dir = "public"
+
+[vars]
+COMMUNITY_NAME = "熠辉出海群"
+WALL_PUBLIC_URL = "https://x-builder-wall.pages.dev"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "x-builder-wall-db"
+database_id = "de3132a6-ceb0-4823-9abf-1800bfd75013"
+migrations_dir = "migrations"
