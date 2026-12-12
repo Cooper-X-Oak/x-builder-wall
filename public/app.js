@@ -12,6 +12,7 @@
   const ICO_EYE = `<svg viewBox="0 0 20 20" width="13" height="13" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" d="M2.2 10s2.8-5 7.8-5 7.8 5 7.8 5-2.8 5-7.8 5-7.8-5-7.8-5z"/><circle cx="10" cy="10" r="2.2" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>`;
   const ICO_SPARK = `<svg viewBox="0 0 20 20" width="12" height="12" aria-hidden="true"><path fill="currentColor" d="M10 2.2l1.9 5.2 5.2 1.9-5.2 1.9L10 16.4l-1.9-5.2-5.2-1.9 5.2-1.9z"/></svg>`;
   const ICO_REFRESH = `<svg viewBox="0 0 20 20" width="12" height="12" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M16.5 10a6.5 6.5 0 1 1-1.9-4.6M16.5 4v3.5H13"/></svg>`;
+  const ICO_LINK = `<svg viewBox="0 0 20 20" width="12" height="12" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" d="M8.5 11.5l3-3M7 13l-1.5 1.5a2.8 2.8 0 0 1-4-4L3 9m10-2l1.5-1.5a2.8 2.8 0 0 1 4 4L17 11"/></svg>`;
 
   const state = {
     isLiveApi: false,
@@ -245,6 +246,7 @@
                   ${waveBtnHtml}
                   ${xStats.join("")}
                   <button type="button" class="sym-btn refresh-btn js-refresh" data-id="${esc(item.id)}" aria-label="Refresh" title="↻">${ICO_REFRESH}</button>
+                  <button type="button" class="sym-btn refresh-btn js-copy-u" data-handle="${esc(item.handle)}" aria-label="Copy link" title="/u/${esc(item.handle)}">${ICO_LINK}</button>
                 </div>
                 ${stackHtml}
               </div>
@@ -272,6 +274,7 @@
           <div class="profile-right">
             ${stackHtml}
             ${waveBtnHtml}
+            <button type="button" class="sym-btn refresh-btn js-copy-u" data-handle="${esc(item.handle)}" aria-label="Copy link" title="/u/${esc(item.handle)}">${ICO_LINK}</button>
             <a class="sym-btn go-pill js-go" data-id="${esc(item.id)}" href="${esc(item.xUrl)}" target="_blank" rel="noopener noreferrer">${ICO_X}${ICO_ARROW}</a>
           </div>
         </li>
@@ -390,6 +393,13 @@
 
       const refreshBtn = e.target.closest(".js-refresh");
       if (refreshBtn) return handleRefresh(refreshBtn.dataset.id, refreshBtn);
+
+      const copyUBtn = e.target.closest(".js-copy-u");
+      if (copyUBtn) {
+        const h = copyUBtn.dataset.handle;
+        const shareUrl = `${window.location.origin}/u/${encodeURIComponent(h)}`;
+        return copyWithFallback(shareUrl, `已复制 /u/${h}`);
+      }
 
       const goLink = e.target.closest(".js-go");
       if (goLink) {
