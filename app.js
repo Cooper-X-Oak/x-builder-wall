@@ -6,9 +6,10 @@
 
   const BOARD_META = {
     darkhorse: {
-      desc: "按本周代表作互动率与周增速排序，小号也能凭内容登顶",
+      desc: "已认领优先；按本周代表作互动率 (回复×3+收藏×2+转发×2+点赞)÷粉丝数 排序",
       metricHead: "互动率 · 演示",
       sort: (a, b) => {
+        if (a.claimed !== b.claimed) return a.claimed ? -1 : 1;
         const scoreA = (a.demoMetrics.engagementRatePct * 1.4) + a.demoMetrics.weeklyGrowthPct;
         const scoreB = (b.demoMetrics.engagementRatePct * 1.4) + b.demoMetrics.weeklyGrowthPct;
         return scoreB - scoreA;
@@ -19,9 +20,10 @@
       })
     },
     streak: {
-      desc: "按连续周度提交原创代表作的打卡周数排序，激励稳定输出",
+      desc: "已认领优先；按连续周度提交原创代表作的打卡周数排序",
       metricHead: "连续打卡 · 演示",
       sort: (a, b) => {
+        if (a.claimed !== b.claimed) return a.claimed ? -1 : 1;
         if (b.demoMetrics.streakWeeks !== a.demoMetrics.streakWeeks) {
           return b.demoMetrics.streakWeeks - a.demoMetrics.streakWeeks;
         }
@@ -33,9 +35,10 @@
       })
     },
     benchmark: {
-      desc: "按蓝 V 认证与公开影响力排序，沉淀出海实战标杆",
+      desc: "已认领优先；按蓝 V 认证与公开影响力排序，沉淀出海实战标杆",
       metricHead: "粉丝数 · 演示",
       sort: (a, b) => {
+        if (a.claimed !== b.claimed) return a.claimed ? -1 : 1;
         if (a.blueV !== b.blueV) return a.blueV ? -1 : 1;
         return b.demoMetrics.followers - a.demoMetrics.followers;
       },
@@ -170,7 +173,9 @@
     els.list.innerHTML = list.map((b, idx) => {
       const rank = idx + 1;
       const rankStr = String(rank).padStart(2, "0");
-      const m = meta.metric(b);
+      const m = b.claimed
+        ? meta.metric(b)
+        : { primary: "—", secondary: "待认领" };
       const hasTweet = b.featuredTweet && b.featuredTweet.url && b.featuredTweet.url.includes("/status/");
       const primaryUrl = hasTweet ? b.featuredTweet.url : b.xUrl;
       const primaryLabel = hasTweet ? "看推文 ↗" : "主页 ↗";
