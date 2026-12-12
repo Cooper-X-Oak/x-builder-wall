@@ -26,13 +26,11 @@
   const els = {
     totalCount: document.getElementById("totalCount"),
     searchInput: document.getElementById("searchInput"),
-    openSubmitBtn: document.getElementById("openSubmitBtn"),
     receiptBar: document.getElementById("receiptBar"),
     cardList: document.getElementById("cardList"),
     emptyState: document.getElementById("emptyState"),
-    submitModal: document.getElementById("submitModal"),
-    closeSubmitBtn: document.getElementById("closeSubmitBtn"),
     submitForm: document.getElementById("submitForm"),
+    composerExtra: document.getElementById("composerExtra"),
     fXUrl: document.getElementById("fXUrl"),
     fSummary: document.getElementById("fSummary"),
     fInviteCode: document.getElementById("fInviteCode"),
@@ -40,7 +38,6 @@
     submitBtn: document.getElementById("submitBtn"),
     shareReadyBox: document.getElementById("shareReadyBox"),
     shareReadyHandle: document.getElementById("shareReadyHandle"),
-    shareReadyUrl: document.getElementById("shareReadyUrl"),
     copyShareReadyBtn: document.getElementById("copyShareReadyBtn"),
     previewShareReadyLink: document.getElementById("previewShareReadyLink"),
     wxSheet: document.getElementById("wxSheet"),
@@ -307,23 +304,35 @@
     render();
   }
 
-  function openModal() {
+  function initComposer() {
     const me = loadProfile();
-    els.submitError.classList.add("hidden");
-    els.shareReadyBox.classList.add("hidden");
-    els.submitForm.classList.remove("hidden");
-    els.submitForm.reset();
-    if (me.inviteCode) els.fInviteCode.value = me.inviteCode;
-    els.submitModal.classList.remove("hidden");
-    els.fXUrl.focus();
+    if (me.inviteCode) {
+      els.fInviteCode.value = me.inviteCode;
+    }
+  }
+
+  function revealComposerExtra() {
+    els.composerExtra.classList.remove("hidden");
+    const me = loadProfile();
+    if (me.inviteCode && !els.fInviteCode.value) {
+      els.fInviteCode.value = me.inviteCode;
+    }
   }
 
   async function handleSubmit(e) {
     e.preventDefault();
     els.submitError.classList.add("hidden");
+    const me = loadProfile();
     const xUrl = els.fXUrl.value.trim();
     const summary = els.fSummary.value.trim();
-    const inviteCode = els.fInviteCode.value.trim();
+    const inviteCode = els.fInviteCode.value.trim() || me.inviteCode || "";
+
+    if (!inviteCode) {
+      revealComposerExtra();
+      els.fInviteCode.focus();
+      els.submitError.textContent = "请填写 4 位群口令";
+      return els.submitError.classList.remove("hidden");
+    }
 
     els.submitBtn.disabled = true;
     try {
@@ -334,6 +343,7 @@
       });
       const data = await res.json();
       if (!res.ok) {
+        revealComposerExtra();
         els.submitError.textContent = data.error || "×";
         return els.submitError.classList.remove("hidden");
       }
@@ -341,15 +351,18 @@
       state.highlightHandle = data.handle;
       state.query = "";
       els.searchInput.value = "";
+      els.fXUrl.value = "";
+      els.fSummary.value = "";
+      els.composerExtra.classList.add("hidden");
+
       await fetchData();
-      window.scrollTo({ top: 0, behavior: "smooth" });
 
       const shareUrl = `${window.location.origin}/u/${encodeURIComponent(data.handle)}`;
       els.shareReadyHandle.textContent = `@${data.handle} ↑`;
-      els.shareReadyUrl.textContent = shareUrl;
+      els.previewShareReadyLink.textContent = shareUrl;
       els.previewShareReadyLink.href = shareUrl;
-      els.submitForm.classList.add("hidden");
       els.shareReadyBox.classList.remove("hidden");
+      showToast(`@${data.handle} 已冒泡 ↑`);
     } catch (_) {
       els.submitError.textContent = "网络失败";
       els.submitError.classList.remove("hidden");
@@ -394,13 +407,18 @@
       render();
     });
 
-    els.openSubmitBtn.addEventListener("click", openModal);
-    els.closeSubmitBtn.addEventListener("click", () => els.submitModal.classList.add("hidden"));
-    els.submitModal.addEventListener("click", (e) => { if (e.target === els.submitModal) els.submitModal.classList.add("hidden"); });
+    els.fXUrl.addEventListener("focus", () => {
+      const me = loadProfile();
+      if (!me.inviteCode) revealComposerExtra();
+    });
+    els.fXUrl.addEventListener("input", () => {
+      if (els.fXUrl.value.trim() && !els.fXUrl.value.includes("/status/")) {
+        revealComposerExtra();
+      }
+    });
     els.submitForm.addEventListener("submit", handleSubmit);
     els.copyShareReadyBtn.addEventListener("click", () => {
-      copyWithFallback(els.shareReadyUrl.textContent, "已复制分享链接");
-      els.submitModal.classList.add("hidden");
+      copyWithFallback(els.previewShareReadyLink.href, "已复制分享链接");
     });
 
     els.cardList.addEventListener("click", (e) => {
@@ -449,6 +467,7 @@
   }
 
   captureUrlCode();
+  initComposer();
   state.wavedSet = new Set(readJson(WAVED_KEY, []));
   bindEvents();
   fetchData();

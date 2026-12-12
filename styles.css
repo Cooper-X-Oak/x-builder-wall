@@ -137,6 +137,188 @@ body {
   transform: scale(1.04);
 }
 
+/* Inline Composer (Hero Focus) */
+.composer-wrap {
+  margin-top: 16px;
+}
+
+.composer-box {
+  background: #ffffff;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 16px;
+  padding: 6px 6px 6px 14px;
+  box-shadow: 0 4px 18px rgba(15, 20, 25, 0.04);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.composer-box:focus-within {
+  border-color: var(--ink);
+  box-shadow: 0 6px 24px rgba(15, 20, 25, 0.08);
+}
+
+.composer-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.composer-ico {
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.composer-input {
+  flex: 1;
+  min-width: 0;
+  height: 38px;
+  border: none;
+  background: transparent;
+  font-size: 14px;
+  color: var(--ink);
+  font-family: var(--font-sans);
+}
+
+.composer-input:focus {
+  outline: none;
+}
+
+.composer-input::placeholder {
+  color: var(--ink-3);
+}
+
+.composer-submit {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  border: none;
+  background: var(--ink);
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: opacity 0.12s ease, transform 0.12s ease;
+}
+
+.composer-submit:hover {
+  opacity: 0.88;
+}
+
+.composer-submit:active {
+  transform: scale(0.94);
+}
+
+.composer-submit:disabled {
+  opacity: 0.45;
+  cursor: wait;
+}
+
+.composer-extra {
+  display: flex;
+  gap: 8px;
+  padding: 8px 6px 4px 25px;
+  border-top: 1px solid var(--line);
+  margin-top: 6px;
+}
+
+.composer-sub-input {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  border: none;
+  background: var(--bg-hover);
+  border-radius: 8px;
+  padding: 0 10px;
+  font-size: 12.5px;
+  color: var(--ink);
+  font-family: var(--font-sans);
+}
+
+.composer-code-input {
+  width: 78px;
+  height: 30px;
+  border: 1px solid var(--line-strong);
+  background: #ffffff;
+  border-radius: 8px;
+  padding: 0 8px;
+  font-size: 12.5px;
+  font-family: var(--font-mono);
+  color: var(--ink);
+  text-align: center;
+}
+
+.composer-sub-input:focus,
+.composer-code-input:focus {
+  outline: none;
+  border-color: var(--ink);
+}
+
+.composer-box .form-error {
+  margin: 6px 6px 2px 25px;
+}
+
+.share-banner {
+  margin-top: 10px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.share-banner-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.share-ok {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #15803d;
+  white-space: nowrap;
+}
+
+.share-url-link {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  color: var(--ink);
+  text-decoration: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.share-url-link:hover {
+  text-decoration: underline;
+}
+
+.share-copy-pill {
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: none;
+  background: #15803d;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.share-copy-pill:hover {
+  opacity: 0.9;
+}
+
 /* My Receipt Pill (pure symbols) */
 .receipt-pill {
   margin-top: 14px;

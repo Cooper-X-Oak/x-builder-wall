@@ -25,16 +25,52 @@
           </svg>
           <input type="search" id="searchInput" class="search-clean" placeholder="@handle" aria-label="搜索" />
         </div>
-        <button type="button" class="btn-add" id="openSubmitBtn" aria-label="发布或更新" title="发布 / 更新">
-          <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
-            <path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M10 4v12M4 10h12"/>
-          </svg>
-        </button>
       </div>
     </div>
   </header>
 
   <main class="shell">
+    <!-- 首屏黄金位：内联粘贴输入条（贴推文即冒泡 + 生成无广告分享页） -->
+    <section class="composer-wrap" aria-label="粘贴推文冒泡">
+      <form id="submitForm" class="composer-box">
+        <div class="composer-main">
+          <span class="composer-ico" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="15" height="15"><path fill="currentColor" d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
+          </span>
+          <input
+            type="text"
+            id="fXUrl"
+            class="composer-input"
+            required
+            autocomplete="off"
+            placeholder="贴一条你的 X 推文链接，冒泡并生成无广告分享页..."
+            aria-label="粘贴 X 推文链接"
+          />
+          <button type="submit" class="composer-submit" id="submitBtn" aria-label="冒泡" title="冒泡 ↑">
+            <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
+              <path fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" d="M10 15V5M5.5 9.5 10 5l4.5 4.5"/>
+            </svg>
+          </button>
+        </div>
+
+        <div class="composer-extra hidden" id="composerExtra">
+          <input type="text" id="fSummary" class="composer-sub-input" maxlength="140" placeholder="补充一句话（可选，贴推文时自动抓取正文）" aria-label="补充一句话" />
+          <input type="text" id="fInviteCode" class="composer-code-input" maxlength="16" placeholder="口令" aria-label="口令" />
+        </div>
+
+        <div class="form-error hidden" id="submitError"></div>
+      </form>
+
+      <!-- 提交成功即时正反馈 + 专属无广告分享链接条 -->
+      <div class="share-banner hidden" id="shareReadyBox">
+        <div class="share-banner-left">
+          <span class="share-ok" id="shareReadyHandle">@handle ↑</span>
+          <a class="share-url-link" id="previewShareReadyLink" href="#" target="_blank" rel="noopener noreferrer"></a>
+        </div>
+        <button type="button" class="share-copy-pill" id="copyShareReadyBtn">复制链接</button>
+      </div>
+    </section>
+
     <div class="receipt-pill hidden" id="receiptBar"></div>
 
     <ul class="feed-list" id="cardList" aria-live="polite"></ul>
@@ -43,39 +79,6 @@
       <span class="empty-ico">∅</span>
     </div>
   </main>
-
-  <!-- 极简 3 字段弹窗 -->
-  <div class="modal-backdrop hidden" id="submitModal" role="dialog" aria-modal="true" aria-labelledby="submitModalTitle">
-    <div class="modal-panel">
-      <div class="modal-head">
-        <h2 id="submitModalTitle">
-          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
-        </h2>
-        <button type="button" class="modal-close" id="closeSubmitBtn" aria-label="关闭">&times;</button>
-      </div>
-
-      <form id="submitForm" class="clean-form">
-        <input type="text" id="fXUrl" required placeholder="https://x.com/handle 或推文链接" aria-label="X 链接" />
-        <textarea id="fSummary" rows="2" maxlength="140" placeholder="一句话（可选）" aria-label="一句话"></textarea>
-        <input type="text" id="fInviteCode" required placeholder="口令" maxlength="16" aria-label="口令" />
-
-        <div class="form-error hidden" id="submitError"></div>
-
-        <div class="modal-foot">
-          <button type="submit" class="btn-solid" id="submitBtn">↗</button>
-        </div>
-      </form>
-
-      <div class="share-ready hidden" id="shareReadyBox">
-        <div class="share-badge" id="shareReadyHandle">@handle ↑</div>
-        <div class="share-url-box" id="shareReadyUrl">https://x-builder-wall.pages.dev/u/handle</div>
-        <div class="share-actions">
-          <button type="button" class="btn-solid share-copy-btn" id="copyShareReadyBtn">复制分享链接</button>
-          <a class="btn-ghost" id="previewShareReadyLink" href="#" target="_blank" rel="noopener noreferrer">↗</a>
-        </div>
-      </div>
-    </div>
-  </div>
 
   <!-- 微信内点击外链辅助面板 -->
   <div class="sheet-backdrop hidden" id="wxSheet" role="dialog" aria-modal="true">
