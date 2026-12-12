@@ -144,11 +144,12 @@ def extract_members_from_messages(messages: list, opener) -> OrderedDict:
     # Pass 2: assemble unique handles
     members = OrderedDict()
 
-    def upsert(handle: str, sender: str, text: str, short_url: str = "", tweet_url: str = ""):
+    def upsert(handle: str, sender: str, text: str, ts: int = 0, short_url: str = "", tweet_url: str = ""):
         if not handle or handle.lower() in RESERVED_PATHS:
             return
         key = handle.lower()
         has_blue = ("蓝v" in text.lower()) or ("蓝 v" in text.lower())
+        iso_ts = datetime.fromtimestamp(ts, tz=timezone.utc).isoformat(timespec="seconds") if ts else ""
         if key not in members:
             members[key] = {
                 "handle": handle,
@@ -156,6 +157,7 @@ def extract_members_from_messages(messages: list, opener) -> OrderedDict:
                 "shortUrl": short_url,
                 "tweetUrl": tweet_url,
                 "blueV": has_blue,
+                "lastActiveAt": iso_ts,
                 "latestText": text.replace("\n", " ").strip()[:160],
             }
         else:
@@ -168,8 +170,10 @@ def extract_members_from_messages(messages: list, opener) -> OrderedDict:
                 rec["tweetUrl"] = tweet_url
             if has_blue:
                 rec["blueV"] = True
+            if iso_ts and iso_ts > rec.get("lastActiveAt", ""):
+                rec["lastActiveAt"] = iso_ts
 
-    for _, sender, text, urls in parsed_msgs:
+    for ts, sender, text, urls in parsed_msgs:
         for u in urls:
             target = resolved_map.get(u, u)
             m_x = X_URL_RE.match(target)
@@ -178,7 +182,7 @@ def extract_members_from_messages(messages: list, opener) -> OrderedDict:
                 status_id = m_x.group(2)
                 short_u = u if u in resolved_map else ""
                 tweet_u = f"https://x.com/{handle}/status/{status_id}" if status_id else ""
-                upsert(handle, sender, text, short_url=short_u, tweet_url=tweet_u)
+                upsert(handle, sender, text, ts=ts, short_url=short_u, tweet_url=tweet_u)
 
         # Also catch bare x.com/<handle> without http scheme
         if not urls:
@@ -186,7 +190,7 @@ def extract_members_from_messages(messages: list, opener) -> OrderedDict:
                 handle = m_bare.group(1)
                 status_id = m_bare.group(2)
                 tweet_u = f"https://x.com/{handle}/status/{status_id}" if status_id else ""
-                upsert(handle, sender, text, tweet_url=tweet_u)
+                upsert(handle, sender, text, ts=ts, tweet_url=tweet_u)
 
     return members
 
@@ -212,6 +216,9 @@ def merge_builders(existing_data: dict, extracted: OrderedDict, no_shorten: bool
             if rec["blueV"] and not b.get("blueV"):
                 b["blueV"] = True
                 changed = True
+            if rec.get("lastActiveAt") and rec["lastActiveAt"] > b.get("lastActiveAt", ""):
+                b["lastActiveAt"] = rec["lastActiveAt"]
+                changed = True
             if changed:
                 updated.append(b["handle"])
         else:
@@ -222,6 +229,7 @@ def merge_builders(existing_data: dict, extracted: OrderedDict, no_shorten: bool
                 "wechatName": rec["wechatName"] or rec["handle"],
                 "claimed": False,
                 "blueV": rec["blueV"],
+                "lastActiveAt": rec.get("lastActiveAt", ""),
                 "tags": ["出海增长"],
                 "bio": "群聊自动同步成员（待本人通过方案 A 认领补充简介）。",
                 "xUrl": f"https://x.com/{rec['handle']}",

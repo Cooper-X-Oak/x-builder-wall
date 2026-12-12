@@ -4,38 +4,52 @@
   const STORAGE_KEY = "x_builder_wall_custom_v1";
   const GUARD_LIMIT = 8;
 
+  function formatRelativeTime(iso) {
+    if (!iso) return { primary: "已冒泡", secondary: "本周活跃" };
+    const ts = Date.parse(iso);
+    if (Number.isNaN(ts)) return { primary: "已冒泡", secondary: "本周活跃" };
+    const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+    if (diffSec < 60) return { primary: "刚刚", secondary: "最新冒泡" };
+    if (diffSec < 3600) return { primary: `${Math.floor(diffSec / 60)} 分钟前`, secondary: "最新冒泡" };
+    if (diffSec < 86400) return { primary: `${Math.floor(diffSec / 3600)} 小时前`, secondary: "今日冒泡" };
+    const days = Math.floor(diffSec / 86400);
+    if (days <= 7) return { primary: `${days} 天前`, secondary: "本周冒泡" };
+    const d = new Date(ts);
+    const mm = String(d.getMonth() + 1).padStart(2, "0");
+    const dd = String(d.getDate()).padStart(2, "0");
+    return { primary: `${mm}-${dd}`, secondary: "历史冒泡" };
+  }
+
   const BOARD_META = {
-    darkhorse: {
-      desc: "已认领优先；按本周代表作互动率 (回复×3+收藏×2+转发×2+点赞)÷粉丝数 排序",
-      metricHead: "互动率 · 演示",
+    fresh: {
+      desc: "已认领优先，按最近发帖冒泡时间逆序排列，鼓励持续分享进展",
+      metricHead: "最近冒泡",
       sort: (a, b) => {
         if (a.claimed !== b.claimed) return a.claimed ? -1 : 1;
-        const scoreA = (a.demoMetrics.engagementRatePct * 1.4) + a.demoMetrics.weeklyGrowthPct;
-        const scoreB = (b.demoMetrics.engagementRatePct * 1.4) + b.demoMetrics.weeklyGrowthPct;
-        return scoreB - scoreA;
+        const tsA = Date.parse(a.lastActiveAt || "") || 0;
+        const tsB = Date.parse(b.lastActiveAt || "") || 0;
+        if (tsB !== tsA) return tsB - tsA;
+        return (b.demoMetrics.streakWeeks || 0) - (a.demoMetrics.streakWeeks || 0);
       },
-      metric: (b) => ({
-        primary: `${b.demoMetrics.engagementRatePct.toFixed(1)}%`,
-        secondary: `+${b.demoMetrics.weeklyGrowthPct.toFixed(1)}% / 周`
-      })
+      metric: (b) => formatRelativeTime(b.lastActiveAt)
     },
     streak: {
-      desc: "已认领优先；按连续周度提交原创代表作的打卡周数排序",
-      metricHead: "连续打卡 · 演示",
+      desc: "已认领优先，按连续周度输出打卡与代表作互动表现排序",
+      metricHead: "输出与互动 · 演示",
       sort: (a, b) => {
         if (a.claimed !== b.claimed) return a.claimed ? -1 : 1;
         if (b.demoMetrics.streakWeeks !== a.demoMetrics.streakWeeks) {
           return b.demoMetrics.streakWeeks - a.demoMetrics.streakWeeks;
         }
-        return b.demoMetrics.engagementRatePct - a.demoMetrics.engagementRatePct;
+        return (b.demoMetrics.replies + b.demoMetrics.bookmarks) - (a.demoMetrics.replies + a.demoMetrics.bookmarks);
       },
       metric: (b) => ({
         primary: `${b.demoMetrics.streakWeeks} 周`,
-        secondary: `${b.demoMetrics.replies} 回复`
+        secondary: `${b.demoMetrics.replies} 回复 · ${b.demoMetrics.bookmarks} 收藏`
       })
     },
     benchmark: {
-      desc: "已认领优先；按蓝 V 认证与公开影响力排序，沉淀出海实战标杆",
+      desc: "已认领优先，按蓝 V 认证与公开影响力排序，沉淀出海实战标杆",
       metricHead: "粉丝数 · 演示",
       sort: (a, b) => {
         if (a.claimed !== b.claimed) return a.claimed ? -1 : 1;
@@ -51,7 +65,7 @@
 
   const state = {
     builders: [],
-    board: "darkhorse",
+    board: "fresh",
     filter: "ALL",
     query: "",
     highlightId: null,
@@ -295,6 +309,7 @@
       shortUrl: existing ? existing.shortUrl : `https://x.com/${handle}`,
       verifyTweetUrl: verifyUrl,
       verifyCode: state.verifyCode,
+      lastActiveAt: new Date().toISOString(),
       featuredTweet: {
         url: tweetUrl,
         summary: bio,
@@ -315,13 +330,19 @@
 
     saveCustomBuilder(builder);
     state.highlightId = handle.toLowerCase();
+    state.board = "fresh";
     state.filter = "ALL";
     state.query = "";
     els.tagSelect.value = "ALL";
     els.search.value = "";
+    els.tabs.forEach((t) => {
+      const active = t.dataset.board === "fresh";
+      t.classList.toggle("active", active);
+      t.setAttribute("aria-selected", String(active));
+    });
     closeClaimModal();
     render();
-    showToast(`@${handle} 已认领并上墙`);
+    showToast(`@${handle} 已冒泡认领，已排到最新冒泡第 1 位`);
   }
 
   function copyDigest() {
