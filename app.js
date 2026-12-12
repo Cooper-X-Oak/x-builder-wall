@@ -229,10 +229,7 @@
 
           <p class="ship-body">${esc(s.summary)}</p>
 
-          <div class="ask-quote">
-            <span class="ask-tag">[${esc(s.askType)}]</span>
-            <span>${esc(s.ask)}</span>
-          </div>
+          ${s.ask ? `<div class="ask-quote"><span class="ask-tag">[${esc(s.askType || "求反馈")}]</span><span>${esc(s.ask)}</span></div>` : ""}
 
           <div class="ship-foot">
             <div class="foot-links">
@@ -294,9 +291,10 @@
       ""
     ];
     weekShips.forEach((s, idx) => {
-      lines.push(`${idx + 1}. @${s.handle}（${s.tag} · ${s.askType}）`);
-      lines.push(`   交付：${s.summary}`);
-      lines.push(`   求评：${s.ask}`);
+      const label = s.askType ? `${s.tag} · ${s.askType}` : s.tag;
+      lines.push(`${idx + 1}. @${s.handle}（${label}）`);
+      lines.push(`   内容：${s.summary}`);
+      if (s.ask) lines.push(`   求评：${s.ask}`);
       lines.push("");
     });
     lines.push(`👉 进广场一键直达原帖互评 / 提交你本周的新 Ship：${wallUrl}`);
@@ -313,9 +311,10 @@
       ""
     ].filter((x, i) => !(i === 1 && x === ""));
     weekShips.forEach((s, idx) => {
-      lines.push(`${idx + 2}/ @${s.handle} [${s.tag} · ${s.askType}]`);
+      const label = s.askType ? `${s.tag} · ${s.askType}` : s.tag;
+      lines.push(`${idx + 2}/ @${s.handle} [${label}]`);
       lines.push(`${s.summary}`);
-      lines.push(`求反馈：${s.ask}`);
+      if (s.ask) lines.push(`求反馈：${s.ask}`);
       if (s.tweetUrl && s.tweetUrl.includes("/status/")) {
         lines.push(`原帖：${s.tweetUrl}`);
       }
