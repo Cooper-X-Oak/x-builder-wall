@@ -38,6 +38,11 @@
     fInviteCode: document.getElementById("fInviteCode"),
     submitError: document.getElementById("submitError"),
     submitBtn: document.getElementById("submitBtn"),
+    shareReadyBox: document.getElementById("shareReadyBox"),
+    shareReadyHandle: document.getElementById("shareReadyHandle"),
+    shareReadyUrl: document.getElementById("shareReadyUrl"),
+    copyShareReadyBtn: document.getElementById("copyShareReadyBtn"),
+    previewShareReadyLink: document.getElementById("previewShareReadyLink"),
     wxSheet: document.getElementById("wxSheet"),
     wxSheetTitle: document.getElementById("wxSheetTitle"),
     wxCopyGoBtn: document.getElementById("wxCopyGoBtn"),
@@ -305,6 +310,8 @@
   function openModal() {
     const me = loadProfile();
     els.submitError.classList.add("hidden");
+    els.shareReadyBox.classList.add("hidden");
+    els.submitForm.classList.remove("hidden");
     els.submitForm.reset();
     if (me.inviteCode) els.fInviteCode.value = me.inviteCode;
     els.submitModal.classList.remove("hidden");
@@ -334,10 +341,15 @@
       state.highlightHandle = data.handle;
       state.query = "";
       els.searchInput.value = "";
-      els.submitModal.classList.add("hidden");
       await fetchData();
       window.scrollTo({ top: 0, behavior: "smooth" });
-      showToast(`@${data.handle} ↑`);
+
+      const shareUrl = `${window.location.origin}/u/${encodeURIComponent(data.handle)}`;
+      els.shareReadyHandle.textContent = `@${data.handle} ↑`;
+      els.shareReadyUrl.textContent = shareUrl;
+      els.previewShareReadyLink.href = shareUrl;
+      els.submitForm.classList.add("hidden");
+      els.shareReadyBox.classList.remove("hidden");
     } catch (_) {
       els.submitError.textContent = "网络失败";
       els.submitError.classList.remove("hidden");
@@ -386,6 +398,10 @@
     els.closeSubmitBtn.addEventListener("click", () => els.submitModal.classList.add("hidden"));
     els.submitModal.addEventListener("click", (e) => { if (e.target === els.submitModal) els.submitModal.classList.add("hidden"); });
     els.submitForm.addEventListener("submit", handleSubmit);
+    els.copyShareReadyBtn.addEventListener("click", () => {
+      copyWithFallback(els.shareReadyUrl.textContent, "已复制分享链接");
+      els.submitModal.classList.add("hidden");
+    });
 
     els.cardList.addEventListener("click", (e) => {
       const waveBtn = e.target.closest(".js-wave");

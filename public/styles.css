@@ -652,6 +652,40 @@ body {
   margin-top: 2px;
 }
 
+.share-ready {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.share-badge {
+  font-family: var(--font-mono);
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #15803d;
+}
+
+.share-url-box {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--bg-hover);
+  border: 1px solid var(--line-strong);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  color: var(--ink);
+  word-break: break-all;
+  user-select: all;
+}
+
+.share-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.share-copy-btn {
+  flex: 1;
+}
+
 .toast {
   position: fixed;
   bottom: 24px;
