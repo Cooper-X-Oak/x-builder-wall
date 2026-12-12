@@ -47,7 +47,7 @@ export async function onRequestGet({ env, params }) {
   const profileUrl = `https://x.com/${handle}`;
   const bodyText = (row && (row.tweet_text || row.summary)) || "";
   const shipId = row ? row.id : "";
-  const avatarUrl = (row && row.avatar_url) || `https://unavatar.io/x/${encodeURIComponent(handle)}?fallback=false`;
+  const avatarUrl = (row && row.avatar_url) || "";
   const initial = esc((displayName.replace(/^@/, "").replace(/[_~』｜|\s]/g, "").slice(0, 1) || "?").toUpperCase());
 
   const likes = row ? (row.curr_likes || row.init_likes || 0) : 0;
@@ -73,27 +73,27 @@ export async function onRequestGet({ env, params }) {
   <meta name="description" content="${esc(ogDesc)}" />
   <meta property="og:title" content="${esc(displayName)} (@${esc(handle)})" />
   <meta property="og:description" content="${esc(ogDesc)}" />
-  <meta property="og:image" content="${esc(avatarUrl)}" />
+  ${avatarUrl ? `<meta property="og:image" content="${esc(avatarUrl)}" />` : ""}
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f1419'/%3E%3Cpath d='M18.2 14.3L24.5 7h-1.5l-5.5 6.3L13.1 7H8l6.6 9.6L8 24.3h1.5l5.8-6.7 4.6 6.7H25l-6.8-10zm-2 2.4l-.7-1-5.3-7.6h2.3l4.3 6.1.7 1 5.6 8h-2.3l-4.6-6.5z' fill='%23ffffff'/%3E%3C/svg%3E" />
   <style>
-    :root { --ink:#0f1419; --ink2:#536471; --ink3:#8b98a5; --line:#eaecef; --bg:#fafafa; --font:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif; --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; }
+    :root { --ink:#181715; --ink2:#57534e; --ink3:#9c958d; --line:rgba(24,23,21,0.08); --bg:#f4f3ef; --tint:#f9f8f5; --font:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif; --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; }
     * { box-sizing:border-box; }
-    body { margin:0; min-height:100vh; background:var(--bg); color:var(--ink); font-family:var(--font); display:flex; flex-direction:column; align-items:center; justify-content:center; padding:24px 16px; -webkit-font-smoothing:antialiased; }
-    .card { width:100%; max-width:420px; background:#fff; border:1px solid var(--line); border-radius:20px; padding:28px 24px 24px; box-shadow:0 8px 30px rgba(15,20,25,0.05); text-align:center; }
-    .ava { width:68px; height:68px; border-radius:50%; margin:0 auto 14px; overflow:hidden; background:var(--ink); color:#fff; font-family:var(--mono); font-size:22px; font-weight:700; display:grid; place-items:center; border:1px solid var(--line); }
+    body { margin:0; min-height:100vh; background:var(--bg); color:var(--ink); font-family:var(--font); display:flex; flex-direction:column; align-items:center; justify-content:center; padding:28px 16px; -webkit-font-smoothing:antialiased; }
+    .card { width:100%; max-width:440px; background:#fff; border:1px solid var(--line); border-radius:24px; padding:32px 26px 26px; box-shadow:0 2px 6px rgba(24,23,21,0.04), 0 18px 44px rgba(24,23,21,0.07); text-align:center; }
+    .ava { width:76px; height:76px; border-radius:50%; margin:0 auto 16px; overflow:hidden; background:var(--ink); color:#fff; font-family:var(--mono); font-size:24px; font-weight:700; display:grid; place-items:center; box-shadow:0 4px 14px rgba(24,23,21,0.12), inset 0 0 0 1px var(--line); }
     .ava img { width:100%; height:100%; object-fit:cover; display:block; }
-    .name { font-size:18px; font-weight:700; margin:0; letter-spacing:-0.2px; }
-    .handle { font-family:var(--mono); font-size:13px; color:var(--ink3); margin:3px 0 0; }
-    .bio { font-size:13px; color:var(--ink2); line-height:1.55; margin:12px 0 0; word-break:break-word; }
-    .tweet { margin:16px 0 0; padding:12px 14px; background:var(--bg); border:1px solid var(--line); border-radius:12px; text-align:left; font-size:13.5px; line-height:1.55; color:var(--ink); word-break:break-word; }
-    .stats { margin-top:10px; display:flex; justify-content:center; gap:14px; font-family:var(--mono); font-size:12px; color:var(--ink3); }
-    .actions { margin-top:20px; display:flex; flex-direction:column; gap:10px; }
-    .btn-main { height:42px; border-radius:999px; background:var(--ink); color:#fff; font-size:14px; font-weight:600; text-decoration:none; display:flex; align-items:center; justify-content:center; gap:8px; cursor:pointer; border:none; }
-    .btn-main:hover { opacity:0.88; }
-    .btn-sub { height:38px; border-radius:999px; background:#fff; color:var(--ink); border:1px solid #d1d5db; font-size:13px; font-weight:500; text-decoration:none; display:flex; align-items:center; justify-content:center; gap:6px; cursor:pointer; }
-    .btn-sub:hover { background:#f3f4f6; }
-    .wall-foot { margin-top:18px; display:inline-flex; align-items:center; gap:6px; font-family:var(--mono); font-size:12px; color:var(--ink3); text-decoration:none; padding:6px 12px; border-radius:999px; }
-    .wall-foot:hover { background:#efefef; color:var(--ink); }
+    .name { font-size:20px; font-weight:700; margin:0; letter-spacing:-0.3px; }
+    .handle { font-family:var(--mono); font-size:13px; color:var(--ink3); margin:4px 0 0; }
+    .bio { font-size:13.5px; color:var(--ink2); line-height:1.6; margin:12px 0 0; word-break:break-word; }
+    .tweet { margin:18px 0 0; padding:14px 16px; background:var(--tint); border:1px solid rgba(24,23,21,0.06); border-radius:14px; text-align:left; font-size:14px; line-height:1.65; color:var(--ink); word-break:break-word; }
+    .stats { margin-top:12px; display:flex; justify-content:center; gap:16px; font-family:var(--mono); font-size:12px; color:var(--ink3); }
+    .actions { margin-top:22px; display:flex; flex-direction:column; gap:10px; }
+    .btn-main { height:44px; border-radius:999px; background:var(--ink); color:#fff; font-size:14px; font-weight:600; text-decoration:none; display:flex; align-items:center; justify-content:center; gap:8px; cursor:pointer; border:none; box-shadow:0 4px 14px rgba(24,23,21,0.18); transition:transform .14s, opacity .14s; }
+    .btn-main:hover { opacity:0.9; transform:translateY(-1px); }
+    .btn-sub { height:40px; border-radius:999px; background:#fff; color:var(--ink); border:1px solid rgba(24,23,21,0.14); font-size:13px; font-weight:500; text-decoration:none; display:flex; align-items:center; justify-content:center; gap:6px; cursor:pointer; transition:background .14s; }
+    .btn-sub:hover { background:var(--tint); }
+    .wall-foot { margin-top:20px; display:inline-flex; align-items:center; gap:6px; font-family:var(--mono); font-size:12px; color:var(--ink2); text-decoration:none; padding:7px 14px; border-radius:999px; background:rgba(255,255,255,0.7); border:1px solid var(--line); }
+    .wall-foot:hover { background:#fff; color:var(--ink); }
     .dot { width:6px; height:6px; border-radius:50%; background:#22c55e; }
     .toast { position:fixed; bottom:24px; left:50%; transform:translateX(-50%); background:var(--ink); color:#fff; padding:8px 16px; border-radius:999px; font-size:13px; opacity:0; transition:opacity .2s; pointer-events:none; }
     .toast.show { opacity:1; }
@@ -102,7 +102,7 @@ export async function onRequestGet({ env, params }) {
 <body>
   <div class="card">
     <div class="ava" data-initial="${initial}">
-      <img src="${esc(avatarUrl)}" alt="@${esc(handle)}" onerror="this.parentElement.textContent=this.parentElement.dataset.initial" />
+      ${avatarUrl ? `<img src="${esc(avatarUrl)}" alt="@${esc(handle)}" onerror="this.parentElement.textContent=this.parentElement.dataset.initial" />` : initial}
     </div>
     <h1 class="name">${esc(displayName)}</h1>
     <div class="handle">@${esc(handle)}</div>

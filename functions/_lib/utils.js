@@ -110,6 +110,57 @@ export async function fetchFxTwitter(handle, tweetId) {
   }
 }
 
+export async function fetchXProfileMeta(handle) {
+  if (!handle) return { ok: false };
+  const sources = [
+    { url: `https://x.com/${encodeURIComponent(handle)}`, ua: "Twitterbot/1.0" },
+    { url: `https://vxtwitter.com/${encodeURIComponent(handle)}`, ua: "TelegramBot (like TwitterBot)" }
+  ];
+  for (const src of sources) {
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 5000);
+      const res = await fetch(src.url, {
+        headers: { "User-Agent": src.ua },
+        signal: controller.signal
+      });
+      clearTimeout(timer);
+      if (!res.ok) continue;
+      const body = await res.text();
+      const mImg = /https:\/\/pbs\.twimg\.com\/profile_images\/[^"'<>\s]+/i.exec(body);
+      if (!mImg) continue;
+      const avatarUrl = decodeHtmlEntities(mImg[0]).replace(
+        /_(normal|bigger|mini|400x400)\.(jpg|jpeg|png|webp)$/i,
+        "_200x200.$2"
+      );
+      let authorName = handle;
+      const mTitle = /property="og:title"\s+content="([^"]+)"/i.exec(body);
+      if (mTitle) {
+        const rawT = decodeHtmlEntities(mTitle[1]).trim();
+        const mN = /^(.*?)\s*\(@[^)]+\)\s+on\s+X$/i.exec(rawT);
+        if (mN && mN[1].trim()) authorName = mN[1].trim().slice(0, 40);
+      }
+      let bio = "";
+      const mDesc = /property="og:description"\s+content="([^"]*)"/i.exec(body);
+      if (mDesc) {
+        const rawD = decodeHtmlEntities(mDesc[1]).replace(/\s+/g, " ").trim();
+        if (
+          rawD &&
+          !/^see the latest posts/i.test(rawD) &&
+          !/see the latest conversations with @/i.test(rawD) &&
+          !/^\d[\d,]*\s+followers?\s+·\s+\d[\d,]*\s+following/i.test(rawD)
+        ) {
+          bio = rawD.slice(0, 180);
+        }
+      }
+      return { ok: true, authorName, bio, avatarUrl };
+    } catch (_) {
+      continue;
+    }
+  }
+  return { ok: false };
+}
+
 export async function fetchOembedMeta(tweetUrl) {
   try {
     const api = `https://publish.twitter.com/oembed?omit_script=true&url=${encodeURIComponent(tweetUrl)}`;

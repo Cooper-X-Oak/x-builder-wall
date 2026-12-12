@@ -3,6 +3,7 @@ import {
   TWEET_URL_RE,
   checkInviteCode,
   fetchFxTwitter,
+  fetchXProfileMeta,
   getIsoWeek,
   jsonResponse
 } from "../_lib/utils.js";
@@ -114,10 +115,27 @@ export async function onRequestPost({ request, env }) {
     return jsonResponse({ error: "请输入有效的 X 链接或 @handle" }, 400);
   }
 
-  // Automatically pull real Bio, avatar, tweet text & initial metrics snapshot when a tweet URL is posted
+  // Automatically pull real Bio, avatar, tweet text & initial metrics snapshot when a tweet URL is posted;
+  // for profile-only submissions, still pull real pbs.twimg.com avatar + bio so no broken unavatar fallback.
   let fx = { ok: false };
   if (tweetId) {
     fx = await fetchFxTwitter(handle, tweetId);
+  }
+  if (!fx.ok) {
+    const prof = await fetchXProfileMeta(handle);
+    if (prof.ok) {
+      fx = {
+        ok: true,
+        authorName: prof.authorName,
+        bio: prof.bio,
+        avatarUrl: prof.avatarUrl,
+        followers: 0,
+        tweetText: "",
+        likes: 0,
+        replies: 0,
+        views: 0
+      };
+    }
   }
 
   const now = new Date().toISOString();

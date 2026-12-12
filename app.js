@@ -12,7 +12,8 @@
   const ICO_EYE = `<svg viewBox="0 0 20 20" width="13" height="13" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" d="M2.2 10s2.8-5 7.8-5 7.8 5 7.8 5-2.8 5-7.8 5-7.8-5-7.8-5z"/><circle cx="10" cy="10" r="2.2" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>`;
   const ICO_SPARK = `<svg viewBox="0 0 20 20" width="12" height="12" aria-hidden="true"><path fill="currentColor" d="M10 2.2l1.9 5.2 5.2 1.9-5.2 1.9L10 16.4l-1.9-5.2-5.2-1.9 5.2-1.9z"/></svg>`;
   const ICO_REFRESH = `<svg viewBox="0 0 20 20" width="12" height="12" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M16.5 10a6.5 6.5 0 1 1-1.9-4.6M16.5 4v3.5H13"/></svg>`;
-  const ICO_LINK = `<svg viewBox="0 0 20 20" width="12" height="12" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" d="M8.5 11.5l3-3M7 13l-1.5 1.5a2.8 2.8 0 0 1-4-4L3 9m10-2l1.5-1.5a2.8 2.8 0 0 1 4 4L17 11"/></svg>`;
+  const ICO_LINK = `<svg viewBox="0 0 20 20" width="13" height="13" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" d="M8.5 11.5l3-3M7 13l-1.5 1.5a2.8 2.8 0 0 1-4-4L3 9m10-2l1.5-1.5a2.8 2.8 0 0 1 4 4L17 11"/></svg>`;
+  const ICO_CHECK = `<svg viewBox="0 0 20 20" width="13" height="13" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" d="M4.5 10.5 8.5 14.5 16 6.5"/></svg>`;
 
   const state = {
     isLiveApi: false,
@@ -25,9 +26,12 @@
 
   const els = {
     totalCount: document.getElementById("totalCount"),
+    brandAvatars: document.getElementById("brandAvatars"),
     searchInput: document.getElementById("searchInput"),
     receiptBar: document.getElementById("receiptBar"),
-    cardList: document.getElementById("cardList"),
+    tweetList: document.getElementById("tweetList"),
+    wallDivider: document.getElementById("wallDivider"),
+    memberGrid: document.getElementById("memberGrid"),
     emptyState: document.getElementById("emptyState"),
     submitForm: document.getElementById("submitForm"),
     composerExtra: document.getElementById("composerExtra"),
@@ -88,8 +92,11 @@
     } catch (_) {}
   }
 
-  function copyWithFallback(text, okMsg) {
-    const done = () => { if (okMsg) showToast(okMsg); };
+  function copyWithFallback(text, okMsg, onDone) {
+    const done = () => {
+      if (okMsg) showToast(okMsg);
+      if (typeof onDone === "function") onDone();
+    };
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(text).then(done).catch(() => {
         try {
@@ -122,10 +129,17 @@
     return esc((clean.slice(0, 1) || "?").toUpperCase());
   }
 
+  function toneOf(handle) {
+    let h = 0;
+    const s = String(handle || "");
+    for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 5;
+    return `ava-tone-${Math.abs(h)}`;
+  }
+
   function avatarImg(handle, name, directUrl, lazy) {
-    const url = directUrl || `https://unavatar.io/x/${encodeURIComponent(handle)}?fallback=false`;
+    if (!directUrl) return initialOf(name, handle);
     const lazyAttr = lazy ? ' loading="lazy"' : "";
-    return `<img src="${esc(url)}" alt="@${esc(handle)}"${lazyAttr} onerror="this.parentElement.textContent=this.parentElement.dataset.initial" />`;
+    return `<img src="${esc(directUrl)}" alt="@${esc(handle)}"${lazyAttr} onerror="this.parentElement.textContent=this.parentElement.dataset.initial" />`;
   }
 
   function fmtNum(n) {
@@ -149,6 +163,14 @@
     return `${d.getMonth() + 1}/${d.getDate()}`;
   }
 
+  function renderBrandAvatars() {
+    if (!els.brandAvatars) return;
+    const featured = state.items.filter((i) => i.avatarUrl).slice(0, 5);
+    els.brandAvatars.innerHTML = featured.map((i) =>
+      `<span class="brand-mini-ava"><img src="${esc(i.avatarUrl)}" alt="" /></span>`
+    ).join("");
+  }
+
   function renderReceipt() {
     const me = loadProfile();
     if (!me.handle) return els.receiptBar.classList.add("hidden");
@@ -160,7 +182,7 @@
       ? `<span class="receipt-metric delta-up">+${fmtNum(item.deltaViews)}</span>`
       : "";
     els.receiptBar.innerHTML = `
-      <span class="mini-ava" data-initial="${ini}">${avatarImg(item.handle, item.displayName, item.avatarUrl)}</span>
+      <span class="mini-ava ${toneOf(item.handle)}" data-initial="${ini}">${avatarImg(item.handle, item.displayName, item.avatarUrl)}</span>
       <span>#${idx + 1}</span>
       <span class="receipt-metric">${ICO_EYE} ${item.clickCount}</span>
       <span class="receipt-metric">${ICO_SPARK} ${item.waveCount}</span>
@@ -171,6 +193,7 @@
 
   function render() {
     els.totalCount.textContent = String(state.items.length);
+    renderBrandAvatars();
     renderReceipt();
 
     const q = state.query.trim().toLowerCase();
@@ -180,7 +203,9 @@
     });
 
     if (list.length === 0) {
-      els.cardList.innerHTML = "";
+      els.tweetList.innerHTML = "";
+      els.memberGrid.innerHTML = "";
+      els.wallDivider.classList.add("hidden");
       els.emptyState.classList.remove("hidden");
       return;
     }
@@ -189,8 +214,11 @@
     const me = loadProfile();
     const myHandleLower = (me.handle || "").toLowerCase();
 
-    els.cardList.innerHTML = list.map((item, idx) => {
-      const lazy = idx >= 5;
+    const tweets = list.filter((i) => i.isTweet);
+    const members = list.filter((i) => !i.isTweet);
+
+    els.tweetList.innerHTML = tweets.map((item, idx) => {
+      const lazy = idx >= 4;
       const waved = state.wavedSet.has(item.id);
       const isSelf = myHandleLower && myHandleLower === item.handle.toLowerCase();
       const isHl = state.highlightHandle && state.highlightHandle.toLowerCase() === item.handle.toLowerCase();
@@ -205,79 +233,82 @@
 
       const wavers = item.latestWavers || [];
       const stackHtml = wavers.length > 0
-        ? `<div class="waver-stack">${wavers.map((h) => `<span class="waver-ava" title="@${esc(h)}" data-initial="${initialOf(h, h)}">${avatarImg(h, h, "", true)}</span>`).join("")}</div>`
+        ? `<div class="waver-stack">${wavers.map((h) => `<span class="waver-ava ${toneOf(h)}" title="@${esc(h)}" data-initial="${initialOf(h, h)}">${initialOf(h, h)}</span>`).join("")}</div>`
         : "";
 
-      // Visual Loop 1: Rich card for Tweets vs Compact narrow row for bare profiles
-      if (item.isTweet) {
-        const bodyText = item.tweetText || item.summary;
-        const xStats = [];
-        if (item.likes > 0) {
-          xStats.push(`<span class="sym-stat">${ICO_HEART}<span>${fmtNum(item.likes)}</span>${item.deltaLikes > 0 ? `<span class="delta-up">+${item.deltaLikes}</span>` : ""}</span>`);
-        }
-        if (item.replies > 0) {
-          xStats.push(`<span class="sym-stat">${ICO_TWEET}<span>${fmtNum(item.replies)}</span>${item.deltaReplies > 0 ? `<span class="delta-up">+${item.deltaReplies}</span>` : ""}</span>`);
-        }
-        if (item.views > 0) {
-          xStats.push(`<span class="sym-stat">${ICO_EYE}<span>${fmtNum(item.views)}</span>${item.deltaViews > 0 ? `<span class="delta-up">+${fmtNum(item.deltaViews)}</span>` : ""}</span>`);
-        } else if (item.clickCount > 0) {
-          xStats.push(`<span class="sym-stat">${ICO_EYE}<span>${item.clickCount}</span></span>`);
-        }
-
-        return `
-          <li class="feed-item is-tweet ${isHl ? "is-highlight" : ""}">
-            <a class="ava-link js-go" data-id="${esc(item.id)}" href="${esc(item.xUrl)}" target="_blank" rel="noopener noreferrer" data-initial="${ini}">
-              ${avatarImg(item.handle, item.displayName, item.avatarUrl, lazy)}
-            </a>
-            <div class="item-main">
-              <div class="item-top">
-                <div class="item-who">
-                  <a class="item-name js-go" data-id="${esc(item.id)}" href="${esc(item.xUrl)}" target="_blank" rel="noopener noreferrer">${esc(item.displayName)}</a>
-                  <span class="item-handle">@${esc(item.handle)}</span>
-                  ${energyHtml}
-                </div>
-                <span class="item-time">${esc(formatShortTime(item.bumpedAt))}</span>
-              </div>
-
-              ${item.bio ? `<p class="item-bio" title="${esc(item.bio)}">${esc(item.bio)}</p>` : ""}
-              ${bodyText ? `<p class="item-summary">${esc(bodyText)}</p>` : ""}
-
-              <div class="symbol-bar">
-                <div class="symbol-left">
-                  <a class="sym-btn go-pill js-go" data-id="${esc(item.id)}" href="${esc(item.xUrl)}" target="_blank" rel="noopener noreferrer">${ICO_TWEET}${ICO_ARROW}</a>
-                  ${waveBtnHtml}
-                  ${xStats.join("")}
-                  <button type="button" class="sym-btn refresh-btn js-refresh" data-id="${esc(item.id)}" aria-label="Refresh" title="↻">${ICO_REFRESH}</button>
-                  <button type="button" class="sym-btn refresh-btn js-copy-u" data-handle="${esc(item.handle)}" aria-label="Copy link" title="/u/${esc(item.handle)}">${ICO_LINK}</button>
-                </div>
-                ${stackHtml}
-              </div>
-            </div>
-          </li>
-        `;
+      const bodyText = item.tweetText || item.summary;
+      const xStats = [];
+      if (item.likes > 0) {
+        xStats.push(`<span class="sym-stat">${ICO_HEART}<span>${fmtNum(item.likes)}</span>${item.deltaLikes > 0 ? `<span class="delta-up">+${item.deltaLikes}</span>` : ""}</span>`);
+      }
+      if (item.replies > 0) {
+        xStats.push(`<span class="sym-stat">${ICO_TWEET}<span>${fmtNum(item.replies)}</span>${item.deltaReplies > 0 ? `<span class="delta-up">+${item.deltaReplies}</span>` : ""}</span>`);
+      }
+      if (item.views > 0) {
+        xStats.push(`<span class="sym-stat">${ICO_EYE}<span>${fmtNum(item.views)}</span>${item.deltaViews > 0 ? `<span class="delta-up">+${fmtNum(item.deltaViews)}</span>` : ""}</span>`);
+      } else if (item.clickCount > 0) {
+        xStats.push(`<span class="sym-stat">${ICO_EYE}<span>${item.clickCount}</span></span>`);
       }
 
-      // Compact bare profile row
       return `
-        <li class="feed-item is-profile ${isHl ? "is-highlight" : ""}">
-          <div class="profile-left">
-            <a class="ava-link js-go" data-id="${esc(item.id)}" href="${esc(item.xUrl)}" target="_blank" rel="noopener noreferrer" data-initial="${ini}">
-              ${avatarImg(item.handle, item.displayName, item.avatarUrl, lazy)}
-            </a>
-            <div class="item-main">
+        <li class="tweet-card ${isHl ? "is-highlight" : ""}">
+          <a class="ava-link ${toneOf(item.handle)} js-go" data-id="${esc(item.id)}" href="${esc(item.xUrl)}" target="_blank" rel="noopener noreferrer" data-initial="${ini}">
+            ${avatarImg(item.handle, item.displayName, item.avatarUrl, lazy)}
+          </a>
+          <div class="item-main">
+            <div class="item-top">
               <div class="item-who">
                 <a class="item-name js-go" data-id="${esc(item.id)}" href="${esc(item.xUrl)}" target="_blank" rel="noopener noreferrer">${esc(item.displayName)}</a>
                 <span class="item-handle">@${esc(item.handle)}</span>
                 ${energyHtml}
               </div>
-              ${item.bio ? `<p class="item-bio" title="${esc(item.bio)}">${esc(item.bio)}</p>` : (item.summary ? `<p class="item-bio">${esc(item.summary)}</p>` : "")}
+              <span class="item-time">${esc(formatShortTime(item.bumpedAt))}</span>
+            </div>
+
+            ${item.bio ? `<p class="item-bio" title="${esc(item.bio)}">${esc(item.bio)}</p>` : ""}
+            ${bodyText ? `<div class="tweet-body-box">${esc(bodyText)}</div>` : ""}
+
+            <div class="symbol-bar">
+              <div class="symbol-left">
+                <a class="sym-btn go-pill js-go" data-id="${esc(item.id)}" href="${esc(item.xUrl)}" target="_blank" rel="noopener noreferrer">${ICO_X}${ICO_ARROW}</a>
+                ${waveBtnHtml}
+                ${xStats.join("")}
+                <button type="button" class="sym-btn icon-only refresh-btn js-refresh" data-id="${esc(item.id)}" aria-label="Refresh" title="↻">${ICO_REFRESH}</button>
+                <button type="button" class="sym-btn icon-only js-copy-u" data-handle="${esc(item.handle)}" aria-label="Copy link" title="/u/${esc(item.handle)}">${ICO_LINK}</button>
+              </div>
+              ${stackHtml}
             </div>
           </div>
-          <div class="profile-right">
-            ${stackHtml}
-            ${waveBtnHtml}
-            <button type="button" class="sym-btn refresh-btn js-copy-u" data-handle="${esc(item.handle)}" aria-label="Copy link" title="/u/${esc(item.handle)}">${ICO_LINK}</button>
-            <a class="sym-btn go-pill js-go" data-id="${esc(item.id)}" href="${esc(item.xUrl)}" target="_blank" rel="noopener noreferrer">${ICO_X}${ICO_ARROW}</a>
+        </li>
+      `;
+    }).join("");
+
+    if (tweets.length > 0 && members.length > 0) {
+      els.wallDivider.classList.remove("hidden");
+    } else {
+      els.wallDivider.classList.add("hidden");
+    }
+
+    els.memberGrid.innerHTML = members.map((item, idx) => {
+      const lazy = idx >= 6;
+      const isHl = state.highlightHandle && state.highlightHandle.toLowerCase() === item.handle.toLowerCase();
+      const ini = initialOf(item.displayName, item.handle);
+      const subText = item.bio || item.summary || "";
+      return `
+        <li class="member-card ${isHl ? "is-highlight" : ""}">
+          <a class="ava-link ${toneOf(item.handle)} js-go" data-id="${esc(item.id)}" href="${esc(item.xUrl)}" target="_blank" rel="noopener noreferrer" data-initial="${ini}">
+            ${avatarImg(item.handle, item.displayName, item.avatarUrl, lazy)}
+          </a>
+          <div class="member-body">
+            <div class="member-head">
+              <a class="item-name js-go" data-id="${esc(item.id)}" href="${esc(item.xUrl)}" target="_blank" rel="noopener noreferrer">${esc(item.displayName)}</a>
+            </div>
+            <span class="member-handle">@${esc(item.handle)}</span>
+            ${subText ? `<p class="member-bio" title="${esc(subText)}">${esc(subText)}</p>` : ""}
+          </div>
+          <div class="member-actions">
+            <button type="button" class="sym-btn icon-only js-copy-u" data-handle="${esc(item.handle)}" aria-label="Copy link" title="/u/${esc(item.handle)}">${ICO_LINK}</button>
+            <a class="sym-btn icon-only js-go" data-id="${esc(item.id)}" href="${esc(item.xUrl)}" target="_blank" rel="noopener noreferrer" aria-label="Open X" title="𝕏 ↗">${ICO_ARROW}</a>
           </div>
         </li>
       `;
@@ -392,12 +423,49 @@
     btn.classList.add("spinning");
     try {
       const res = await fetch(`/api/ships/${encodeURIComponent(shipId)}/refresh`, { method: "POST" });
-      if (res.ok) {
-        await fetchData();
-      }
+      if (res.ok) await fetchData();
     } catch (_) {}
     finally {
       btn.classList.remove("spinning");
+    }
+  }
+
+  function handleListClick(e) {
+    const waveBtn = e.target.closest(".js-wave");
+    if (waveBtn) return handleWave(waveBtn.dataset.id);
+
+    const refreshBtn = e.target.closest(".js-refresh");
+    if (refreshBtn) return handleRefresh(refreshBtn.dataset.id, refreshBtn);
+
+    const copyUBtn = e.target.closest(".js-copy-u");
+    if (copyUBtn) {
+      const h = copyUBtn.dataset.handle;
+      const shareUrl = `${window.location.origin}/u/${encodeURIComponent(h)}`;
+      return copyWithFallback(shareUrl, `已复制 /u/${h}`, () => {
+        const prev = copyUBtn.innerHTML;
+        copyUBtn.innerHTML = ICO_CHECK;
+        copyUBtn.classList.add("copied");
+        setTimeout(() => {
+          copyUBtn.innerHTML = prev;
+          copyUBtn.classList.remove("copied");
+        }, 1400);
+      });
+    }
+
+    const goLink = e.target.closest(".js-go");
+    if (goLink) {
+      const id = goLink.dataset.id;
+      const href = goLink.getAttribute("href");
+      const item = state.items.find((i) => i.id === id);
+      if (isWeChat && item) {
+        e.preventDefault();
+        state.wxTarget = { id, href };
+        els.wxSheetTitle.textContent = `@${item.handle}`;
+        els.wxDirectGoLink.href = href;
+        els.wxSheet.classList.remove("hidden");
+        return;
+      }
+      reportClick(id);
     }
   }
 
@@ -418,39 +486,14 @@
     });
     els.submitForm.addEventListener("submit", handleSubmit);
     els.copyShareReadyBtn.addEventListener("click", () => {
-      copyWithFallback(els.previewShareReadyLink.href, "已复制分享链接");
+      copyWithFallback(els.previewShareReadyLink.href, "已复制分享链接", () => {
+        els.copyShareReadyBtn.textContent = "✓ 已复制";
+        setTimeout(() => { els.copyShareReadyBtn.textContent = "复制链接"; }, 1400);
+      });
     });
 
-    els.cardList.addEventListener("click", (e) => {
-      const waveBtn = e.target.closest(".js-wave");
-      if (waveBtn) return handleWave(waveBtn.dataset.id);
-
-      const refreshBtn = e.target.closest(".js-refresh");
-      if (refreshBtn) return handleRefresh(refreshBtn.dataset.id, refreshBtn);
-
-      const copyUBtn = e.target.closest(".js-copy-u");
-      if (copyUBtn) {
-        const h = copyUBtn.dataset.handle;
-        const shareUrl = `${window.location.origin}/u/${encodeURIComponent(h)}`;
-        return copyWithFallback(shareUrl, `已复制 /u/${h}`);
-      }
-
-      const goLink = e.target.closest(".js-go");
-      if (goLink) {
-        const id = goLink.dataset.id;
-        const href = goLink.getAttribute("href");
-        const item = state.items.find((i) => i.id === id);
-        if (isWeChat && item) {
-          e.preventDefault();
-          state.wxTarget = { id, href };
-          els.wxSheetTitle.textContent = `@${item.handle}`;
-          els.wxDirectGoLink.href = href;
-          els.wxSheet.classList.remove("hidden");
-          return;
-        }
-        reportClick(id);
-      }
-    });
+    els.tweetList.addEventListener("click", handleListClick);
+    els.memberGrid.addEventListener("click", handleListClick);
 
     els.wxCopyGoBtn.addEventListener("click", () => {
       if (!state.wxTarget) return;
