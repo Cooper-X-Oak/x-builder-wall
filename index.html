@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>X · Builders</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23181715'/%3E%3Cpath d='M18.2 14.3L24.5 7h-1.5l-5.5 6.3L13.1 7H8l6.6 9.6L8 24.3h1.5l5.8-6.7 4.6 6.7H25l-6.8-10zm-2 2.4l-.7-1-5.3-7.6h2.3l4.3 6.1.7 1 5.6 8h-2.3l-4.6-6.5z' fill='%23ffffff'/%3E%3C/svg%3E" />
+  <script>(function(){try{var m=localStorage.getItem('x_theme')||'system';var d=m==='dark'||(m==='system'&&window.matchMedia('(prefers-color-scheme:dark)').matches);document.documentElement.dataset.theme=d?'dark':'light';document.documentElement.dataset.themeMode=m;}catch(_){}})();</script>
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
@@ -30,6 +31,7 @@
           </svg>
           <input type="search" id="searchInput" class="search-clean" placeholder="@handle" aria-label="搜索" />
         </div>
+        <button type="button" class="theme-btn" id="themeBtn" aria-label="切换主题" title="跟随系统"></button>
       </div>
     </div>
   </header>

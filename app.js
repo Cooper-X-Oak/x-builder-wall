@@ -3,7 +3,18 @@
 
   const PROFILE_KEY = "x_minimal_me_v1";
   const WAVED_KEY = "x_minimal_waved_v1";
+  const THEME_KEY = "x_theme";
   const isWeChat = /MicroMessenger/i.test(navigator.userAgent || "");
+
+  const ICO_SUN = `<svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true"><circle cx="10" cy="10" r="3.6" fill="none" stroke="currentColor" stroke-width="1.7"/><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" d="M10 2.5v1.8M10 15.7v1.8M2.5 10h1.8M15.7 10h1.8M4.7 4.7l1.3 1.3M14 14l1.3 1.3M15.3 4.7 14 6M6 14l-1.3 1.3"/></svg>`;
+  const ICO_MOON = `<svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M15.8 11.9A6.2 6.2 0 0 1 8.1 4.2a6.4 6.4 0 1 0 7.7 7.7z"/></svg>`;
+  const ICO_SYS = `<svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true"><rect x="3" y="4" width="14" height="9.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" d="M7 16.5h6M10 13.5v3"/></svg>`;
+  const THEME_ORDER = ["system", "dark", "light"];
+  const THEME_META = {
+    system: { icon: ICO_SYS, label: "跟随系统" },
+    dark: { icon: ICO_MOON, label: "深色" },
+    light: { icon: ICO_SUN, label: "浅色" }
+  };
 
   const ICO_X = `<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path fill="currentColor" d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>`;
   const ICO_ARROW = `<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M4.5 11.5 11.5 4.5M6 4.5h5.5V10"/></svg>`;
@@ -28,6 +39,7 @@
     totalCount: document.getElementById("totalCount"),
     brandAvatars: document.getElementById("brandAvatars"),
     searchInput: document.getElementById("searchInput"),
+    themeBtn: document.getElementById("themeBtn"),
     receiptBar: document.getElementById("receiptBar"),
     tweetList: document.getElementById("tweetList"),
     wallDivider: document.getElementById("wallDivider"),
@@ -509,7 +521,46 @@
     els.wxSheet.addEventListener("click", (e) => { if (e.target === els.wxSheet) els.wxSheet.classList.add("hidden"); });
   }
 
+  function applyTheme(mode, announce) {
+    const valid = THEME_META[mode] ? mode : "system";
+    try { localStorage.setItem(THEME_KEY, valid); } catch (_) {}
+    const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+    const isDark = valid === "dark" || (valid === "system" && prefersDark);
+    document.documentElement.dataset.theme = isDark ? "dark" : "light";
+    document.documentElement.dataset.themeMode = valid;
+    if (els.themeBtn) {
+      els.themeBtn.innerHTML = THEME_META[valid].icon;
+      els.themeBtn.title = THEME_META[valid].label;
+      els.themeBtn.setAttribute("aria-label", `主题：${THEME_META[valid].label}`);
+    }
+    if (announce) showToast(THEME_META[valid].label);
+  }
+
+  function initTheme() {
+    let saved = "system";
+    try { saved = localStorage.getItem(THEME_KEY) || "system"; } catch (_) {}
+    applyTheme(saved, false);
+    if (window.matchMedia) {
+      const mq = window.matchMedia("(prefers-color-scheme: dark)");
+      const onChange = () => {
+        if ((document.documentElement.dataset.themeMode || "system") === "system") {
+          applyTheme("system", false);
+        }
+      };
+      if (mq.addEventListener) mq.addEventListener("change", onChange);
+      else if (mq.addListener) mq.addListener(onChange);
+    }
+    if (els.themeBtn) {
+      els.themeBtn.addEventListener("click", () => {
+        const cur = document.documentElement.dataset.themeMode || "system";
+        const next = THEME_ORDER[(THEME_ORDER.indexOf(cur) + 1) % THEME_ORDER.length];
+        applyTheme(next, true);
+      });
+    }
+  }
+
   captureUrlCode();
+  initTheme();
   initComposer();
   state.wavedSet = new Set(readJson(WAVED_KEY, []));
   bindEvents();

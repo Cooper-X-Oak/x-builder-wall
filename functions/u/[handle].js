@@ -88,18 +88,41 @@ export async function onRequestGet({ env, params }) {
   <meta property="og:description" content="${esc(ogDesc)}" />
   ${avatarUrl ? `<meta property="og:image" content="${esc(avatarUrl)}" />` : ""}
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23181715'/%3E%3Cpath d='M18.2 14.3L24.5 7h-1.5l-5.5 6.3L13.1 7H8l6.6 9.6L8 24.3h1.5l5.8-6.7 4.6 6.7H25l-6.8-10zm-2 2.4l-.7-1-5.3-7.6h2.3l4.3 6.1.7 1 5.6 8h-2.3l-4.6-6.5z' fill='%23ffffff'/%3E%3C/svg%3E" />
+  <script>(function(){try{var m=localStorage.getItem('x_theme')||'system';var d=m==='dark'||(m==='system'&&window.matchMedia('(prefers-color-scheme:dark)').matches);document.documentElement.dataset.theme=d?'dark':'light';document.documentElement.dataset.themeMode=m;}catch(_){}})();</script>
   <style>
     :root {
+      color-scheme:light;
       --canvas:#f4f3ef;
       --surface:#ffffff;
+      --surface-soft:rgba(255,255,255,0.78);
       --ink:#181715;
+      --ink-inv:#ffffff;
       --ink2:#57534e;
       --ink3:#9c958d;
       --line:rgba(24,23,21,0.08);
       --line-strong:rgba(24,23,21,0.14);
+      --hover:rgba(24,23,21,0.06);
       --ok:#16a34a;
+      --ok-soft:#f0fdf4;
+      --shadow:0 2px 6px rgba(24,23,21,0.04), 0 18px 44px rgba(24,23,21,0.07);
       --font:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
       --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    }
+    :root[data-theme="dark"] {
+      color-scheme:dark;
+      --canvas:#111110;
+      --surface:#1b1a18;
+      --surface-soft:rgba(27,26,24,0.86);
+      --ink:#f4f3ef;
+      --ink-inv:#111110;
+      --ink2:#a8a29e;
+      --ink3:#78716c;
+      --line:rgba(244,243,239,0.08);
+      --line-strong:rgba(244,243,239,0.16);
+      --hover:rgba(244,243,239,0.08);
+      --ok:#4ade80;
+      --ok-soft:rgba(74,222,128,0.14);
+      --shadow:0 2px 8px rgba(0,0,0,0.32), 0 18px 44px rgba(0,0,0,0.36);
     }
     * { box-sizing:border-box; }
     body {
@@ -122,7 +145,7 @@ export async function onRequestGet({ env, params }) {
       border:1px solid var(--line);
       border-radius:22px;
       padding:24px;
-      box-shadow:0 2px 6px rgba(24,23,21,0.04), 0 18px 44px rgba(24,23,21,0.07);
+      box-shadow:var(--shadow);
     }
     .head {
       display:flex;
@@ -225,21 +248,21 @@ export async function onRequestGet({ env, params }) {
       cursor:pointer;
       transition:all .15s ease;
     }
-    .btn-icon:hover { background:#f9f8f5; color:var(--ink); border-color:rgba(24,23,21,0.24); }
-    .btn-icon.copied { color:var(--ok); border-color:rgba(22,163,74,0.35); background:#f0fdf4; }
+    .btn-icon:hover { background:var(--hover); color:var(--ink); border-color:var(--line-strong); }
+    .btn-icon.copied { color:var(--ok); border-color:rgba(22,163,74,0.35); background:var(--ok-soft); }
     .btn-go {
       height:38px;
       padding:0 18px;
       border-radius:999px;
       background:var(--ink);
-      color:#fff;
+      color:var(--ink-inv);
       font-size:13.5px;
       font-weight:600;
       text-decoration:none;
       display:inline-flex;
       align-items:center;
       gap:7px;
-      box-shadow:0 3px 10px rgba(24,23,21,0.18);
+      box-shadow:0 3px 10px rgba(0,0,0,0.18);
       transition:transform .14s ease, opacity .14s ease;
     }
     .btn-go:hover { opacity:0.9; transform:translateY(-1px); }
@@ -249,7 +272,7 @@ export async function onRequestGet({ env, params }) {
       margin-top:14px;
       padding:12px 14px 12px 16px;
       border-radius:16px;
-      background:rgba(255,255,255,0.78);
+      background:var(--surface-soft);
       border:1px solid var(--line);
       text-decoration:none;
       color:var(--ink);
@@ -257,14 +280,14 @@ export async function onRequestGet({ env, params }) {
       align-items:center;
       justify-content:space-between;
       gap:12px;
-      box-shadow:0 1px 3px rgba(24,23,21,0.03);
+      box-shadow:0 1px 3px rgba(0,0,0,0.04);
       transition:background .15s ease, border-color .15s ease, transform .15s ease, box-shadow .15s ease;
     }
     .wall-cta:hover {
-      background:#ffffff;
+      background:var(--surface);
       border-color:var(--line-strong);
       transform:translateY(-1px);
-      box-shadow:0 6px 20px rgba(24,23,21,0.06);
+      box-shadow:var(--shadow);
     }
     .wall-cta-left {
       display:flex;
@@ -282,10 +305,10 @@ export async function onRequestGet({ env, params }) {
       height:24px;
       border-radius:50%;
       overflow:hidden;
-      border:2px solid #ffffff;
-      background:#e7e5e0;
+      border:2px solid var(--surface);
+      background:#2e2c29;
       margin-left:-7px;
-      box-shadow:0 1px 2px rgba(24,23,21,0.08);
+      box-shadow:0 1px 2px rgba(0,0,0,0.12);
     }
     .peer-ava:first-child { margin-left:0; }
     .peer-ava img { width:100%; height:100%; object-fit:cover; display:block; }
@@ -314,7 +337,7 @@ export async function onRequestGet({ env, params }) {
       height:30px;
       padding:0 12px;
       border-radius:999px;
-      background:rgba(24,23,21,0.06);
+      background:var(--hover);
       color:var(--ink);
       font-size:12px;
       font-weight:600;
@@ -326,7 +349,7 @@ export async function onRequestGet({ env, params }) {
     }
     .wall-cta:hover .wall-cta-btn {
       background:var(--ink);
-      color:#ffffff;
+      color:var(--ink-inv);
     }
   </style>
 </head>
