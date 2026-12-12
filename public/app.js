@@ -119,9 +119,10 @@
     return esc((clean.slice(0, 1) || "?").toUpperCase());
   }
 
-  function avatarImg(handle, name, directUrl) {
+  function avatarImg(handle, name, directUrl, lazy) {
     const url = directUrl || `https://unavatar.io/x/${encodeURIComponent(handle)}?fallback=false`;
-    return `<img src="${esc(url)}" alt="@${esc(handle)}" onerror="this.parentElement.textContent=this.parentElement.dataset.initial" />`;
+    const lazyAttr = lazy ? ' loading="lazy"' : "";
+    return `<img src="${esc(url)}" alt="@${esc(handle)}"${lazyAttr} onerror="this.parentElement.textContent=this.parentElement.dataset.initial" />`;
   }
 
   function fmtNum(n) {
@@ -185,7 +186,8 @@
     const me = loadProfile();
     const myHandleLower = (me.handle || "").toLowerCase();
 
-    els.cardList.innerHTML = list.map((item) => {
+    els.cardList.innerHTML = list.map((item, idx) => {
+      const lazy = idx >= 5;
       const waved = state.wavedSet.has(item.id);
       const isSelf = myHandleLower && myHandleLower === item.handle.toLowerCase();
       const isHl = state.highlightHandle && state.highlightHandle.toLowerCase() === item.handle.toLowerCase();
@@ -200,7 +202,7 @@
 
       const wavers = item.latestWavers || [];
       const stackHtml = wavers.length > 0
-        ? `<div class="waver-stack">${wavers.map((h) => `<span class="waver-ava" title="@${esc(h)}" data-initial="${initialOf(h, h)}">${avatarImg(h, h, "")}</span>`).join("")}</div>`
+        ? `<div class="waver-stack">${wavers.map((h) => `<span class="waver-ava" title="@${esc(h)}" data-initial="${initialOf(h, h)}">${avatarImg(h, h, "", true)}</span>`).join("")}</div>`
         : "";
 
       // Visual Loop 1: Rich card for Tweets vs Compact narrow row for bare profiles
@@ -222,7 +224,7 @@
         return `
           <li class="feed-item is-tweet ${isHl ? "is-highlight" : ""}">
             <a class="ava-link js-go" data-id="${esc(item.id)}" href="${esc(item.xUrl)}" target="_blank" rel="noopener noreferrer" data-initial="${ini}">
-              ${avatarImg(item.handle, item.displayName, item.avatarUrl)}
+              ${avatarImg(item.handle, item.displayName, item.avatarUrl, lazy)}
             </a>
             <div class="item-main">
               <div class="item-top">
@@ -256,7 +258,7 @@
         <li class="feed-item is-profile ${isHl ? "is-highlight" : ""}">
           <div class="profile-left">
             <a class="ava-link js-go" data-id="${esc(item.id)}" href="${esc(item.xUrl)}" target="_blank" rel="noopener noreferrer" data-initial="${ini}">
-              ${avatarImg(item.handle, item.displayName, item.avatarUrl)}
+              ${avatarImg(item.handle, item.displayName, item.avatarUrl, lazy)}
             </a>
             <div class="item-main">
               <div class="item-who">
