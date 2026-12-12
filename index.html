@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>出海 Builder 墙 · X 创作者公开目录</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="shell topbar-inner">
+      <div class="brand">
+        <span class="brand-name">出海 Builder 墙</span>
+        <span class="brand-meta" id="headerMeta">25 位成员 · 纯展示</span>
+      </div>
+      <div class="topbar-actions">
+        <button type="button" class="btn-ghost" id="copyDigestBtn">复制短链接龙</button>
+        <button type="button" class="btn-solid" id="openClaimBtn">认领名片</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="shell">
+    <div class="guard-bar hidden" id="guardBanner" role="status">
+      <span>本次已连续打开 <strong id="outboundCountText">8</strong> 位同行链接，小号建议分批互动以防 X 限流。</span>
+      <button type="button" class="btn-text" id="dismissGuardBtn">知道了</button>
+    </div>
+
+    <div class="toolbar">
+      <nav class="tabs" role="tablist" aria-label="榜单">
+        <button type="button" class="tab active" data-board="darkhorse" role="tab" aria-selected="true">黑马榜</button>
+        <button type="button" class="tab" data-board="streak" role="tab" aria-selected="false">持续输出</button>
+        <button type="button" class="tab" data-board="benchmark" role="tab" aria-selected="false">标杆榜</button>
+      </nav>
+
+      <div class="toolbar-right">
+        <select id="tagSelect" class="select-clean" aria-label="按赛道筛选">
+          <option value="ALL">全部赛道</option>
+          <option value="AI 工具">AI 工具</option>
+          <option value="独立开发">独立开发</option>
+          <option value="出海增长">出海增长</option>
+          <option value="内容创作">内容创作</option>
+          <option value="蓝 V 运营">蓝 V 运营</option>
+          <option value="CLAIMED">仅看已认领</option>
+        </select>
+        <input type="search" id="searchInput" class="search-clean" placeholder="搜索 @handle 或简介" />
+      </div>
+    </div>
+
+    <div class="list-head">
+      <span id="boardDesc">按本周代表作互动率与周增速排序，小号也能凭内容登顶</span>
+      <span class="col-metric-head" id="metricHead">互动率 · 演示</span>
+    </div>
+
+    <ul class="builder-list" id="builderList" aria-live="polite"></ul>
+
+    <div class="empty-state hidden" id="emptyState">
+      <p>没有匹配的 Builder</p>
+      <button type="button" class="btn-ghost" id="resetFilterBtn">重置筛选</button>
+    </div>
+
+    <footer class="foot-note">
+      <span>25 位 X Handle 与短链来自真实群聊种子；标注「演示」的数值为原型占位，本人通过方案 A 发帖认领后由公开快照接管。</span>
+      <span>零自动化 · 不计关注数</span>
+    </footer>
+  </main>
+
+  <!-- 方案 A 认领弹窗 -->
+  <div class="modal-backdrop hidden" id="claimModal" role="dialog" aria-modal="true" aria-labelledby="claimModalTitle">
+    <div class="modal-panel">
+      <div class="modal-head">
+        <div>
+          <h2 id="claimModalTitle">认领 / 提交名片</h2>
+          <p>方案 A：提交本周 1 条原创代表作 + 发 1 条公开认领帖校验归属（无需 X 登录授权）。</p>
+        </div>
+        <button type="button" class="modal-close" id="closeClaimBtn" aria-label="关闭">&times;</button>
+      </div>
+
+      <form id="claimForm" class="claim-form">
+        <div class="form-row-2">
+          <label class="field">
+            <span>X Handle（不含 @）</span>
+            <input type="text" id="fHandle" required placeholder="yescooocooper" pattern="[A-Za-z0-9_]{1,15}" />
+          </label>
+          <label class="field">
+            <span>展示名称</span>
+            <input type="text" id="fName" required placeholder="coooocooper" maxlength="32" />
+          </label>
+        </div>
+
+        <div class="form-row-2">
+          <label class="field">
+            <span>主赛道</span>
+            <select id="fTag" required>
+              <option value="AI 工具">AI 工具</option>
+              <option value="独立开发">独立开发</option>
+              <option value="出海增长">出海增长</option>
+              <option value="内容创作">内容创作</option>
+              <option value="蓝 V 运营">蓝 V 运营</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>一句话简介</span>
+            <input type="text" id="fBio" required maxlength="70" placeholder="做 AI Agent 工作流与出海工具" />
+          </label>
+        </div>
+
+        <label class="field">
+          <span>本周 1 条原创代表作推文链接</span>
+          <input type="url" id="fTweetUrl" required placeholder="https://x.com/yourhandle/status/..." />
+        </label>
+
+        <div class="verify-card">
+          <div class="verify-top">
+            <span>认领校验码 <strong id="verifyCodeDisplay">XWALL-0000</strong></span>
+            <div class="verify-actions">
+              <button type="button" class="btn-text" id="copyVerifyTextBtn">复制文案</button>
+              <a class="btn-text" id="intentTweetLink" href="#" target="_blank" rel="noopener noreferrer">去 X 发帖 ↗</a>
+            </div>
+          </div>
+          <pre class="verify-preview" id="verifyTextPreview"></pre>
+        </div>
+
+        <label class="field">
+          <span>粘贴刚发出的认领推文链接</span>
+          <input type="url" id="fVerifyUrl" required placeholder="https://x.com/yourhandle/status/..." />
+        </label>
+
+        <label class="check-inline">
+          <input type="checkbox" id="fBlueV" />
+          <span>已开通 X 蓝 V</span>
+        </label>
+
+        <div class="form-error hidden" id="claimError"></div>
+
+        <div class="modal-foot">
+          <button type="button" class="btn-ghost" id="cancelClaimBtn">取消</button>
+          <button type="submit" class="btn-solid">完成认领并上墙</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="toast hidden" id="toast"></div>
+
+  <script src="./data/builders.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

@@ -1,0 +1,4 @@
+.env.sync
+data/solitaire.txt
+*.preview.png
+__pycache__/
