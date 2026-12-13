@@ -57,8 +57,19 @@
     submitBtn: document.getElementById("submitBtn"),
     shareReadyBox: document.getElementById("shareReadyBox"),
     shareReadyHandle: document.getElementById("shareReadyHandle"),
+    shareTagInput: document.getElementById("shareTagInput"),
     copyShareReadyBtn: document.getElementById("copyShareReadyBtn"),
     previewShareReadyLink: document.getElementById("previewShareReadyLink"),
+    statsModal: document.getElementById("statsModal"),
+    statsTitle: document.getElementById("statsTitle"),
+    statsCloseBtn: document.getElementById("statsCloseBtn"),
+    kpiViews: document.getElementById("kpiViews"),
+    kpiClicks: document.getElementById("kpiClicks"),
+    tbPrefix: document.getElementById("tbPrefix"),
+    tbTagInput: document.getElementById("tbTagInput"),
+    tbCopyBtn: document.getElementById("tbCopyBtn"),
+    statsTagList: document.getElementById("statsTagList"),
+    statsPostList: document.getElementById("statsPostList"),
     wxSheet: document.getElementById("wxSheet"),
     wxSheetTitle: document.getElementById("wxSheetTitle"),
     wxCopyGoBtn: document.getElementById("wxCopyGoBtn"),
@@ -131,12 +142,29 @@
 
   function reportClick(shipId) {
     if (!state.isLiveApi) return;
-    const payload = JSON.stringify({ shipId, target: "go" });
+    const item = state.items.find((i) => i.id === shipId);
+    const payload = JSON.stringify({
+      shipId,
+      handle: item ? item.handle : "",
+      tweetId: item ? item.tweetId : "",
+      target: "go",
+      tag: "wall"
+    });
     if (navigator.sendBeacon) {
       navigator.sendBeacon("/api/click", new Blob([payload], { type: "text/plain" }));
     } else {
       fetch("/api/click", { method: "POST", headers: { "Content-Type": "application/json" }, body: payload, keepalive: true }).catch(() => {});
     }
+  }
+
+  function cleanTag(raw) {
+    return String(raw || "").trim().toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 20);
+  }
+
+  function buildShareUrl(handle, rawTag) {
+    const t = cleanTag(rawTag);
+    const base = `${window.location.origin}/u/${encodeURIComponent(handle)}`;
+    return t ? `${base}/${encodeURIComponent(t)}` : base;
   }
 
   function initialOf(name, handle) {
@@ -193,15 +221,16 @@
     if (idx === -1) return els.receiptBar.classList.add("hidden");
     const item = state.items[idx];
     const ini = initialOf(item.displayName, item.handle);
-    const deltaPart = item.deltaViews > 0
-      ? `<span class="receipt-metric delta-up">+${fmtNum(item.deltaViews)}</span>`
-      : "";
+    const totalViews = item.totalViews || 0;
+    const totalClicks = item.totalClicks || item.clickCount || 0;
+    els.receiptBar.dataset.handle = item.handle;
+    els.receiptBar.title = "点击查看归因明细与自定义 tag 链接";
     els.receiptBar.innerHTML = `
       <span class="mini-ava ${toneOf(item.handle)}" data-initial="${ini}">${avatarImg(item.handle, item.displayName, item.avatarUrl)}</span>
       <span>#${idx + 1}</span>
-      <span class="receipt-metric">${ICO_EYE} ${item.clickCount}</span>
+      <span class="receipt-metric" title="本站累计曝光">${ICO_EYE} ${fmtNum(totalViews)}</span>
+      <span class="receipt-metric" title="本站累计跳转">${ICO_ARROW} ${fmtNum(totalClicks)}</span>
       <span class="receipt-metric">${ICO_SPARK} ${item.waveCount}</span>
-      ${deltaPart}
     `;
     els.receiptBar.classList.remove("hidden");
   }
@@ -254,16 +283,16 @@
       const bodyText = item.tweetText || item.summary;
       const xStats = [];
       if (item.likes > 0) {
-        xStats.push(`<span class="sym-stat">${ICO_HEART}<span>${fmtNum(item.likes)}</span>${item.deltaLikes > 0 ? `<span class="delta-up">+${item.deltaLikes}</span>` : ""}</span>`);
+        xStats.push(`<span class="sym-stat" title="X 点赞">${ICO_HEART}<span>${fmtNum(item.likes)}</span></span>`);
       }
       if (item.replies > 0) {
-        xStats.push(`<span class="sym-stat">${ICO_TWEET}<span>${fmtNum(item.replies)}</span>${item.deltaReplies > 0 ? `<span class="delta-up">+${item.deltaReplies}</span>` : ""}</span>`);
+        xStats.push(`<span class="sym-stat" title="X 回复">${ICO_TWEET}<span>${fmtNum(item.replies)}</span></span>`);
       }
       if (item.views > 0) {
-        xStats.push(`<span class="sym-stat">${ICO_EYE}<span>${fmtNum(item.views)}</span>${item.deltaViews > 0 ? `<span class="delta-up">+${fmtNum(item.deltaViews)}</span>` : ""}</span>`);
-      } else if (item.clickCount > 0) {
-        xStats.push(`<span class="sym-stat">${ICO_EYE}<span>${item.clickCount}</span></span>`);
+        xStats.push(`<span class="sym-stat" title="X 浏览">${ICO_EYE}<span>${fmtNum(item.views)}</span></span>`);
       }
+      const wallReach = (item.totalViews || 0) + (item.totalClicks || item.clickCount || 0);
+      const reachBtnHtml = `<button type="button" class="sym-btn reach-btn js-stats" data-handle="${esc(item.handle)}" title="账号累计本站曝光与归因明细">${ICO_ARROW}<span>${fmtNum(wallReach)}</span></button>`;
 
       return `
         <li class="tweet-card ${isHl ? "is-highlight" : ""}">
@@ -286,6 +315,7 @@
             <div class="symbol-bar">
               <div class="symbol-left">
                 <a class="sym-btn go-pill js-go" data-id="${esc(item.id)}" href="${esc(item.xUrl)}" target="_blank" rel="noopener noreferrer">${ICO_X}${ICO_ARROW}</a>
+                ${reachBtnHtml}
                 ${waveBtnHtml}
                 ${xStats.join("")}
                 <button type="button" class="sym-btn icon-only refresh-btn js-refresh" data-id="${esc(item.id)}" aria-label="Refresh" title="↻">${ICO_REFRESH}</button>
@@ -403,7 +433,8 @@
 
       await fetchData();
 
-      const shareUrl = `${window.location.origin}/u/${encodeURIComponent(data.handle)}`;
+      const shareUrl = buildShareUrl(data.handle, els.shareTagInput ? els.shareTagInput.value : "");
+      els.shareReadyBox.dataset.handle = data.handle;
       els.shareReadyHandle.textContent = `@${data.handle} ↑`;
       els.previewShareReadyLink.textContent = shareUrl;
       els.previewShareReadyLink.href = shareUrl;
@@ -452,7 +483,55 @@
     }
   }
 
+  async function openStatsModal(handle) {
+    if (!handle || !els.statsModal) return;
+    els.statsModal.dataset.handle = handle;
+    els.statsTitle.textContent = `@${handle} · 归因数据`;
+    els.tbPrefix.textContent = `/u/${handle}`;
+    els.tbTagInput.value = "";
+    els.kpiViews.textContent = "...";
+    els.kpiClicks.textContent = "...";
+    els.statsTagList.innerHTML = "";
+    els.statsPostList.innerHTML = "";
+    els.statsModal.classList.remove("hidden");
+
+    try {
+      const res = await fetch(`/api/stats?handle=${encodeURIComponent(handle)}`, { headers: { Accept: "application/json" } });
+      if (!res.ok) throw new Error("failed");
+      const data = await res.json();
+      els.kpiViews.textContent = fmtNum(data.summary.totalViews || 0);
+      els.kpiClicks.textContent = fmtNum(data.summary.totalClicks || 0);
+
+      const tags = data.byTag || [];
+      els.statsTagList.innerHTML = tags.length > 0
+        ? tags.map((t) => `
+            <li class="stats-row">
+              <span class="stats-row-main"><span class="stats-row-tag">/${esc(t.tag)}</span></span>
+              <span class="stats-row-nums">曝光 ${t.views} · 跳转 ${t.clicks}</span>
+            </li>
+          `).join("")
+        : `<li class="stats-empty">暂无来源记录，给上面链接加个自定义 tag 发去群里即可追踪</li>`;
+
+      const posts = data.posts || [];
+      els.statsPostList.innerHTML = posts.length > 0
+        ? posts.map((p) => `
+            <li class="stats-row">
+              <span class="stats-row-main" title="${esc(p.tweetText || p.tweetUrl)}">${esc(p.tweetText ? p.tweetText.slice(0, 38) : (p.tweetId ? `status/${p.tweetId}` : "个人主页"))}</span>
+              <span class="stats-row-nums">曝光 ${p.views} · 跳转 ${p.clicks}</span>
+            </li>
+          `).join("")
+        : `<li class="stats-empty">暂无发帖记录</li>`;
+    } catch (_) {
+      els.kpiViews.textContent = "0";
+      els.kpiClicks.textContent = "0";
+      els.statsTagList.innerHTML = `<li class="stats-empty">暂无数据</li>`;
+    }
+  }
+
   function handleListClick(e) {
+    const statsBtn = e.target.closest(".js-stats");
+    if (statsBtn) return openStatsModal(statsBtn.dataset.handle);
+
     const waveBtn = e.target.closest(".js-wave");
     if (waveBtn) return handleWave(waveBtn.dataset.id);
 
@@ -511,6 +590,15 @@
       }
     });
     els.submitForm.addEventListener("submit", handleSubmit);
+    if (els.shareTagInput) {
+      els.shareTagInput.addEventListener("input", () => {
+        const h = els.shareReadyBox.dataset.handle;
+        if (!h) return;
+        const url = buildShareUrl(h, els.shareTagInput.value);
+        els.previewShareReadyLink.textContent = url;
+        els.previewShareReadyLink.href = url;
+      });
+    }
     els.copyShareReadyBtn.addEventListener("click", () => {
       copyWithFallback(els.previewShareReadyLink.href, "已复制分享链接", () => {
         if (els.seg3) els.seg3.classList.add("on");
@@ -521,6 +609,32 @@
         setTimeout(() => { els.copyShareReadyBtn.textContent = "复制链接"; }, 1400);
       });
     });
+
+    if (els.receiptBar) {
+      els.receiptBar.addEventListener("click", () => {
+        const h = els.receiptBar.dataset.handle;
+        if (h) openStatsModal(h);
+      });
+    }
+    if (els.statsCloseBtn) {
+      els.statsCloseBtn.addEventListener("click", () => els.statsModal.classList.add("hidden"));
+    }
+    if (els.statsModal) {
+      els.statsModal.addEventListener("click", (e) => {
+        if (e.target === els.statsModal) els.statsModal.classList.add("hidden");
+      });
+    }
+    if (els.tbCopyBtn) {
+      els.tbCopyBtn.addEventListener("click", () => {
+        const h = els.statsModal.dataset.handle;
+        if (!h) return;
+        const url = buildShareUrl(h, els.tbTagInput.value);
+        copyWithFallback(url, `已复制 ${url.replace(window.location.origin, "")}`, () => {
+          els.tbCopyBtn.textContent = "✓";
+          setTimeout(() => { els.tbCopyBtn.textContent = "复制"; }, 1200);
+        });
+      });
+    }
 
     els.tweetList.addEventListener("click", handleListClick);
     els.memberGrid.addEventListener("click", handleListClick);

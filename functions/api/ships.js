@@ -5,7 +5,8 @@ import {
   fetchFxTwitter,
   fetchXProfileMeta,
   getIsoWeek,
-  jsonResponse
+  jsonResponse,
+  postMetricId
 } from "../_lib/utils.js";
 
 const PROFILE_URL_RE = /^https?:\/\/(?:www\.)?(?:x\.com|twitter\.com)\/([A-Za-z0-9_]{1,15})(?:[/?#].*)?$/i;
@@ -20,9 +21,15 @@ export async function onRequestGet({ env }) {
       s.init_likes, s.init_replies, s.init_views,
       s.curr_likes, s.curr_replies, s.curr_views,
       COALESCE(NULLIF(s.bumped_at, ''), s.created_at) AS bumped_at,
-      m.display_name, m.bio, m.avatar_url, m.followers, m.helpful_count
+      m.display_name, m.bio, m.avatar_url, m.followers, m.helpful_count,
+      COALESCE(m.total_views, 0) AS total_views,
+      COALESCE(m.total_clicks, 0) AS total_clicks,
+      COALESCE(pm.wall_views, 0) AS post_views,
+      COALESCE(pm.wall_clicks, 0) AS post_clicks
     FROM ships s
     JOIN members m ON LOWER(m.handle) = LOWER(s.handle)
+    LEFT JOIN post_metrics pm
+      ON pm.id = LOWER(s.handle) || ':' || CASE WHEN COALESCE(s.tweet_id, '') != '' THEN s.tweet_id ELSE 'profile' END
     WHERE s.status = 'active'
     ORDER BY
       CASE WHEN COALESCE(s.tweet_id, '') != '' THEN 1 ELSE 0 END DESC,
@@ -64,6 +71,10 @@ export async function onRequestGet({ env }) {
       deltaReplies: Math.max(0, replies - (s.init_replies || 0)),
       deltaViews: Math.max(0, views - (s.init_views || 0)),
       clickCount: s.click_count || 0,
+      totalViews: s.total_views || 0,
+      totalClicks: s.total_clicks || 0,
+      postViews: s.post_views || 0,
+      postClicks: s.post_clicks || 0,
       waveCount: s.wave_count || 0,
       latestWavers,
       bumpedAt: s.bumped_at
@@ -191,6 +202,20 @@ export async function onRequestPost({ request, env }) {
       `).bind(shipId, handle, week, xUrl, tweetId, summary, tweetText, likes, replies, views, likes, replies, views, now, now, now)
     );
   }
+
+  const pmId = postMetricId(handle, tweetId);
+  stmts.push(
+    env.DB.prepare(`
+      INSERT INTO post_metrics (id, handle, ship_id, tweet_id, tweet_url, tweet_text, wall_views, wall_clicks, init_views, curr_views, init_likes, curr_likes, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, 0, 0, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET
+        tweet_url = excluded.tweet_url,
+        tweet_text = CASE WHEN excluded.tweet_text != '' THEN excluded.tweet_text ELSE post_metrics.tweet_text END,
+        curr_views = CASE WHEN excluded.curr_views > post_metrics.curr_views THEN excluded.curr_views ELSE post_metrics.curr_views END,
+        curr_likes = CASE WHEN excluded.curr_likes > post_metrics.curr_likes THEN excluded.curr_likes ELSE post_metrics.curr_likes END,
+        updated_at = excluded.updated_at
+    `).bind(pmId, handle, shipId, tweetId, xUrl, tweetText || summary, views, views, likes, likes, now, now)
+  );
 
   await env.DB.batch(stmts);
   return jsonResponse({ ok: true, id: shipId, handle, enriched: fx.ok, bumped: isNewTweet }, existing ? 200 : 201);

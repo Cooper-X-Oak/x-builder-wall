@@ -1,4 +1,4 @@
-import { fetchFxTwitter, jsonResponse } from "../../../_lib/utils.js";
+import { fetchFxTwitter, jsonResponse, postMetricId } from "../../../_lib/utils.js";
 
 const REFRESH_COOLDOWN_MS = 5 * 60 * 1000; // 5 min cooldown per tweet
 
@@ -52,7 +52,13 @@ export async function onRequestPost({ env, params }) {
           curr_likes = ?, curr_replies = ?, curr_views = ?,
           last_refreshed_at = ?
       WHERE id = ?
-    `).bind(fx.tweetText, fx.tweetText, initLikes, initReplies, initViews, fx.likes, fx.replies, fx.views, now, ship.id)
+    `).bind(fx.tweetText, fx.tweetText, initLikes, initReplies, initViews, fx.likes, fx.replies, fx.views, now, ship.id),
+    env.DB.prepare(`
+      UPDATE post_metrics
+      SET tweet_text = CASE WHEN ? != '' THEN ? ELSE tweet_text END,
+          curr_likes = ?, curr_views = ?, updated_at = ?
+      WHERE id = ?
+    `).bind(fx.tweetText, fx.tweetText, fx.likes, fx.views, now, postMetricId(ship.handle, ship.tweet_id))
   ]);
 
   return jsonResponse({

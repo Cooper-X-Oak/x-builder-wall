@@ -83,14 +83,20 @@
         <div class="form-error hidden" id="submitError"></div>
       </form>
 
-      <!-- 提交成功高对比名片分享条 -->
+      <!-- 提交成功高对比名片分享条（支持可选自定义尾巴 tag） -->
       <div class="share-banner hidden" id="shareReadyBox">
         <div class="share-banner-left">
           <span class="share-dot" aria-hidden="true"></span>
           <span class="share-ok" id="shareReadyHandle">@handle ↑</span>
           <a class="share-url-link" id="previewShareReadyLink" href="#" target="_blank" rel="noopener noreferrer"></a>
         </div>
-        <button type="button" class="share-copy-pill" id="copyShareReadyBtn">复制链接</button>
+        <div class="share-banner-right">
+          <div class="tag-slot">
+            <span class="tag-slash">/</span>
+            <input type="text" id="shareTagInput" class="tag-input" maxlength="20" placeholder="tag" aria-label="自定义来源尾巴" title="可选：加自定义来源尾巴如 wx / xhs" />
+          </div>
+          <button type="button" class="share-copy-pill" id="copyShareReadyBtn">复制链接</button>
+        </div>
       </div>
     </section>
 
@@ -109,6 +115,44 @@
       <span class="empty-ico">∅</span>
     </div>
   </main>
+
+  <!-- 账号累计与自定义 tag 归因浮层 -->
+  <div class="stats-backdrop hidden" id="statsModal" role="dialog" aria-modal="true" aria-label="归因数据">
+    <div class="stats-panel">
+      <div class="stats-head">
+        <span class="stats-title" id="statsTitle">@handle</span>
+        <button type="button" class="stats-close" id="statsCloseBtn" aria-label="关闭">×</button>
+      </div>
+
+      <div class="stats-kpis">
+        <div class="kpi-box">
+          <span class="kpi-num" id="kpiViews">0</span>
+          <span class="kpi-label">本站累计曝光</span>
+        </div>
+        <div class="kpi-box">
+          <span class="kpi-num" id="kpiClicks">0</span>
+          <span class="kpi-label">本站累计跳转</span>
+        </div>
+      </div>
+
+      <div class="tag-builder">
+        <span class="tb-prefix" id="tbPrefix">/u/handle</span>
+        <span class="tb-slash">/</span>
+        <input type="text" id="tbTagInput" class="tb-input" maxlength="20" placeholder="自定义tag如wx" aria-label="自定义来源尾巴" />
+        <button type="button" class="tb-copy" id="tbCopyBtn">复制</button>
+      </div>
+
+      <div class="stats-sec">
+        <div class="stats-sec-title">来源尾巴归因</div>
+        <ul class="stats-list" id="statsTagList"></ul>
+      </div>
+
+      <div class="stats-sec">
+        <div class="stats-sec-title">按帖子独立统计</div>
+        <ul class="stats-list" id="statsPostList"></ul>
+      </div>
+    </div>
+  </div>
 
   <!-- 微信内点击外链辅助面板 -->
   <div class="sheet-backdrop hidden" id="wxSheet" role="dialog" aria-modal="true">

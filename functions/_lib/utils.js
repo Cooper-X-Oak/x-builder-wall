@@ -12,6 +12,26 @@ export function jsonResponse(data, status = 200) {
   });
 }
 
+export function sanitizeTag(raw) {
+  const s = String(raw || "").trim().toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 20);
+  return s;
+}
+
+export function inferTrafficTag(request, rawTag) {
+  const clean = sanitizeTag(rawTag);
+  if (clean) return clean;
+  const ua = request.headers.get("User-Agent") || "";
+  if (/MicroMessenger/i.test(ua)) return "wechat";
+  const ref = (request.headers.get("Referer") || "").toLowerCase();
+  if (ref.includes("t.co/") || ref.includes("x.com/") || ref.includes("twitter.com/")) return "x";
+  if (ref.includes("x-builder-wall.pages.dev")) return "wall";
+  return "direct";
+}
+
+export function postMetricId(handle, tweetId) {
+  return `${String(handle || "").toLowerCase()}:${tweetId ? String(tweetId) : "profile"}`;
+}
+
 export function getIsoWeek(date = new Date()) {
   const d = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
   const dayNum = d.getUTCDay() || 7;
