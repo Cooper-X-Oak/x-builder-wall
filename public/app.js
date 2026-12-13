@@ -46,13 +46,10 @@
     memberGrid: document.getElementById("memberGrid"),
     emptyState: document.getElementById("emptyState"),
     submitForm: document.getElementById("submitForm"),
-    seg1: document.getElementById("seg1"),
-    seg2: document.getElementById("seg2"),
-    seg3: document.getElementById("seg3"),
     composerExtra: document.getElementById("composerExtra"),
     fXUrl: document.getElementById("fXUrl"),
+    fWebsite: document.getElementById("fWebsite"),
     fSummary: document.getElementById("fSummary"),
-    fInviteCode: document.getElementById("fInviteCode"),
     submitError: document.getElementById("submitError"),
     submitBtn: document.getElementById("submitBtn"),
     shareReadyBox: document.getElementById("shareReadyBox"),
@@ -109,13 +106,31 @@
   function captureUrlCode() {
     try {
       const url = new URL(window.location.href);
-      const code = (url.searchParams.get("code") || "").trim();
-      if (code) {
-        saveProfile({ inviteCode: code });
+      if (url.searchParams.has("code")) {
         url.searchParams.delete("code");
         window.history.replaceState({}, "", url.pathname + url.search + url.hash);
       }
     } catch (_) {}
+  }
+
+  function detectXInput(raw) {
+    const text = String(raw || "")
+      .replace(/[\u200B-\u200D\uFEFF\u2060]/g, "")
+      .replace(/\u3000/g, " ")
+      .replace(/＠/g, "@")
+      .trim();
+    if (!text) return { valid: false, kind: "empty" };
+    const hostRe = "(?:https?:\\/\\/)?(?:www\\.|mobile\\.|m\\.)?(?:x\\.com|twitter\\.com|fxtwitter\\.com|vxtwitter\\.com|fixupx\\.com|fixvx\\.com)";
+    if (new RegExp(`${hostRe}\\/(?:i\\/(?:web\\/)?|[A-Za-z0-9_]{1,15}\\/)status(?:es)?\\/\\d{5,25}`, "i").test(text)) {
+      return { valid: true, kind: "tweet" };
+    }
+    if (new RegExp(`${hostRe}\\/(?!i\\/article\\b)[A-Za-z0-9_]{1,15}(?=$|[/?#\\s，。！？,;:)]])`, "i").test(text)) {
+      return { valid: true, kind: "profile" };
+    }
+    if (/^@?[A-Za-z0-9_]{2,15}$/.test(text)) {
+      return { valid: true, kind: "profile" };
+    }
+    return { valid: false, kind: "unknown" };
   }
 
   function copyWithFallback(text, okMsg, onDone) {
@@ -380,33 +395,26 @@
     render();
   }
 
-  function initComposer() {
-    const me = loadProfile();
-    if (me.inviteCode) {
-      els.fInviteCode.value = me.inviteCode;
-    }
+  function revealComposerExtra() {
+    if (els.composerExtra) els.composerExtra.classList.remove("hidden");
+    if (els.submitForm) els.submitForm.classList.add("has-extra");
   }
 
-  function revealComposerExtra() {
-    els.composerExtra.classList.remove("hidden");
-    const me = loadProfile();
-    if (me.inviteCode && !els.fInviteCode.value) {
-      els.fInviteCode.value = me.inviteCode;
-    }
+  function hideComposerExtra() {
+    if (els.composerExtra) els.composerExtra.classList.add("hidden");
+    if (els.submitForm) els.submitForm.classList.remove("has-extra");
   }
 
   async function handleSubmit(e) {
     e.preventDefault();
     els.submitError.classList.add("hidden");
-    const me = loadProfile();
     const xUrl = els.fXUrl.value.trim();
-    const summary = els.fSummary.value.trim();
-    const inviteCode = els.fInviteCode.value.trim() || me.inviteCode || "";
+    const summary = els.fSummary ? els.fSummary.value.trim() : "";
+    const website = els.fWebsite ? els.fWebsite.value.trim() : "";
 
-    if (!inviteCode) {
-      revealComposerExtra();
-      els.fInviteCode.focus();
-      els.submitError.textContent = "请填写 4 位群口令";
+    if (!xUrl && !summary) {
+      els.fXUrl.focus();
+      els.submitError.textContent = "请粘贴 X 推文链接或 @handle";
       return els.submitError.classList.remove("hidden");
     }
 
@@ -414,22 +422,21 @@
     try {
       const res = await fetch("/api/ships", {
         method: "POST",
-        headers: { "Content-Type": "application/json", "X-Invite-Code": inviteCode },
-        body: JSON.stringify({ xUrl, summary })
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ xUrl, summary, website })
       });
       const data = await res.json();
       if (!res.ok) {
-        revealComposerExtra();
-        els.submitError.textContent = data.error || "×";
+        els.submitError.textContent = data.error || "提交失败，请检查链接";
         return els.submitError.classList.remove("hidden");
       }
-      saveProfile({ handle: data.handle, inviteCode });
+      saveProfile({ handle: data.handle });
       state.highlightHandle = data.handle;
       state.query = "";
       els.searchInput.value = "";
       els.fXUrl.value = "";
-      els.fSummary.value = "";
-      els.composerExtra.classList.add("hidden");
+      if (els.fSummary) els.fSummary.value = "";
+      hideComposerExtra();
 
       await fetchData();
 
@@ -442,13 +449,10 @@
       els.shareReadyBox.classList.remove("pop");
       void els.shareReadyBox.offsetWidth;
       els.shareReadyBox.classList.add("pop");
-      if (els.seg1) els.seg1.classList.add("on");
-      if (els.seg2) els.seg2.classList.add("on");
-      if (els.seg3) els.seg3.classList.remove("on");
       els.submitForm.classList.remove("is-ready");
-      showToast(`@${data.handle} 已冒泡 ↑`);
+      showToast(data.preserved ? (data.message || `@${data.handle} 已在墙上`) : `@${data.handle} 已冒泡 ↑`);
     } catch (_) {
-      els.submitError.textContent = "网络失败";
+      els.submitError.textContent = "网络失败，请稍后重试";
       els.submitError.classList.remove("hidden");
     } finally {
       els.submitBtn.disabled = false;
@@ -576,17 +580,14 @@
       render();
     });
 
-    els.fXUrl.addEventListener("focus", () => {
-      const me = loadProfile();
-      if (!me.inviteCode) revealComposerExtra();
-    });
     els.fXUrl.addEventListener("input", () => {
-      const val = els.fXUrl.value.trim();
-      const looksValid = /(?:x\.com|twitter\.com)\/[A-Za-z0-9_]{1,15}/i.test(val) || /^@?[A-Za-z0-9_]{2,15}$/.test(val);
-      if (els.seg1) els.seg1.classList.toggle("on", looksValid);
-      els.submitForm.classList.toggle("is-ready", looksValid);
-      if (val && !val.includes("/status/")) {
+      const detected = detectXInput(els.fXUrl.value);
+      els.submitForm.classList.toggle("is-ready", detected.valid);
+      if (detected.valid) els.submitError.classList.add("hidden");
+      if (detected.kind === "profile") {
         revealComposerExtra();
+      } else {
+        hideComposerExtra();
       }
     });
     els.submitForm.addEventListener("submit", handleSubmit);
@@ -601,7 +602,6 @@
     }
     els.copyShareReadyBtn.addEventListener("click", () => {
       copyWithFallback(els.previewShareReadyLink.href, "已复制分享链接", () => {
-        if (els.seg3) els.seg3.classList.add("on");
         els.copyShareReadyBtn.textContent = "✓ 已复制";
         els.copyShareReadyBtn.classList.remove("pop");
         void els.copyShareReadyBtn.offsetWidth;
@@ -725,12 +725,12 @@
     function frame() {
       const isDark = document.documentElement.dataset.theme === "dark";
       const rgb = isDark ? "245,244,240" : "24,23,21";
-      const baseA = isDark ? 0.13 : 0.11;
-      const maxA = isDark ? 0.85 : 0.55;
-      const R = 165;
-      const PUSH = 2.4;
-      const DRAG = 0.2;
-      const K = 0.045;
+      const baseA = isDark ? 0.08 : 0.075;
+      const maxA = isDark ? 0.34 : 0.28;
+      const R = 145;
+      const PUSH = 1.8;
+      const DRAG = 0.16;
+      const K = 0.05;
       const DAMP = 0.84;
 
       if (m.px > -9000) {
@@ -762,11 +762,11 @@
         d.x += d.vx;
         d.y += d.vy;
 
-        const off = Math.min(Math.hypot(d.x - d.hx, d.y - d.hy), 28);
-        const alpha = Math.min(baseA + off * 0.025, maxA);
+        const off = Math.min(Math.hypot(d.x - d.hx, d.y - d.hy), 22);
+        const alpha = Math.min(baseA + off * 0.014, maxA);
         cx.fillStyle = `rgba(${rgb},${alpha.toFixed(3)})`;
         cx.beginPath();
-        cx.arc(d.x, d.y, 1.05 + off * 0.08, 0, 6.283);
+        cx.arc(d.x, d.y, 0.95 + off * 0.04, 0, 6.283);
         cx.fill();
       }
       if (!reduced) window.requestAnimationFrame(frame);
@@ -777,7 +777,6 @@
   captureUrlCode();
   initTheme();
   initDotField();
-  initComposer();
   state.wavedSet = new Set(readJson(WAVED_KEY, []));
   bindEvents();
   fetchData();

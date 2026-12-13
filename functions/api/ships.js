@@ -1,16 +1,39 @@
 import {
-  HANDLE_RE,
-  TWEET_URL_RE,
-  checkInviteCode,
   fetchFxTwitter,
+  fetchOembedMeta,
   fetchXProfileMeta,
   getIsoWeek,
+  isBotUserAgent,
+  isSameOriginRequest,
   jsonResponse,
+  makeRateLimitKey,
+  parseXSubmission,
   postMetricId
 } from "../_lib/utils.js";
 
-const PROFILE_URL_RE = /^https?:\/\/(?:www\.)?(?:x\.com|twitter\.com)\/([A-Za-z0-9_]{1,15})(?:[/?#].*)?$/i;
-const RESERVED = new Set(["home", "explore", "notifications", "messages", "i", "search", "settings", "compose", "intent", "share", "hashtag", "status"]);
+const RATE_WINDOW_SEC = 10 * 60;
+const RATE_MAX_PER_WINDOW = 3;
+
+async function checkAndPrepareRateLimit(env, rlKey) {
+  try {
+    await env.DB.prepare(`
+      CREATE TABLE IF NOT EXISTS submit_rate_limits (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        visitor_hash TEXT NOT NULL,
+        handle TEXT NOT NULL DEFAULT '',
+        created_at INTEGER NOT NULL
+      )
+    `).run();
+    const nowSec = Math.floor(Date.now() / 1000);
+    const cutoff = nowSec - RATE_WINDOW_SEC;
+    const row = await env.DB.prepare(
+      "SELECT COUNT(*) AS cnt FROM submit_rate_limits WHERE visitor_hash = ? AND created_at >= ?"
+    ).bind(rlKey, cutoff).first();
+    return { limited: (row?.cnt || 0) >= RATE_MAX_PER_WINDOW, nowSec };
+  } catch (_) {
+    return { limited: false, nowSec: Math.floor(Date.now() / 1000) };
+  }
+}
 
 export async function onRequestGet({ env }) {
   // Visual Loop 1 & 2: tweets rank above bare profiles; helpful_count gives up to +2.5h gentle boost
@@ -85,8 +108,12 @@ export async function onRequestGet({ env }) {
 }
 
 export async function onRequestPost({ request, env }) {
-  if (!checkInviteCode(request, env)) {
-    return jsonResponse({ error: "口令不对" }, 403);
+  const ua = request.headers.get("User-Agent") || "";
+  if (isBotUserAgent(ua)) {
+    return jsonResponse({ error: "请使用浏览器提交" }, 403);
+  }
+  if (!isSameOriginRequest(request)) {
+    return jsonResponse({ error: "跨站请求被拒绝" }, 403);
   }
 
   let body;
@@ -96,42 +123,65 @@ export async function onRequestPost({ request, env }) {
     return jsonResponse({ error: "参数错误" }, 400);
   }
 
-  const rawUrl = String(body.xUrl || "").trim();
-  const summary = String(body.summary || "").trim().slice(0, 140);
+  // Honeypot field: silently swallow automated form-filling bots
+  if (String(body.website || body.hp || "").trim()) {
+    return jsonResponse({ ok: true, id: "noop", handle: "ok" }, 200);
+  }
 
-  let handle = "";
-  let tweetId = "";
-  let xUrl = "";
+  const parsed = parseXSubmission(body.xUrl, body.summary);
+  if (!parsed.ok) {
+    return jsonResponse({ error: parsed.error }, 400);
+  }
 
-  const mTweet = TWEET_URL_RE.exec(rawUrl);
-  if (mTweet) {
-    handle = mTweet[1];
-    tweetId = mTweet[2];
-    xUrl = `https://x.com/${handle}/status/${tweetId}`;
-  } else {
-    const mProfile = PROFILE_URL_RE.exec(rawUrl);
-    if (mProfile) {
-      handle = mProfile[1];
-      xUrl = `https://x.com/${handle}`;
-    } else {
-      const bare = rawUrl.replace(/^@/, "");
-      if (HANDLE_RE.test(bare)) {
-        handle = bare;
-        xUrl = `https://x.com/${handle}`;
+  const rlKey = await makeRateLimitKey(request);
+  const { limited, nowSec } = await checkAndPrepareRateLimit(env, rlKey);
+  if (limited) {
+    return jsonResponse({ error: "提交太频繁，请 10 分钟后再试" }, 429);
+  }
+
+  let handle = parsed.handle;
+  const tweetId = parsed.tweetId;
+  const summary = parsed.summary;
+
+  // Pull real author handle, bio, avatar, tweet text & initial metrics snapshot.
+  // For tweet URLs, fxtwitter also authenticates the real author handle so nobody can spoof another handle's card.
+  let fx = { ok: false };
+  if (tweetId) {
+    fx = await fetchFxTwitter(handle || "i", tweetId);
+    if (fx.ok && fx.authorHandle) {
+      handle = fx.authorHandle;
+    } else if (!handle) {
+      return jsonResponse({ error: "未能识别该推文作者，请粘贴带用户名的完整 X 链接" }, 400);
+    } else if (!fx.ok) {
+      const oembed = await fetchOembedMeta(`https://x.com/${handle}/status/${tweetId}`);
+      if (!oembed.ok) {
+        return jsonResponse({ error: oembed.reason || "该推文不存在或已设私密，请检查链接" }, 400);
       }
     }
   }
 
-  if (!handle || RESERVED.has(handle.toLowerCase())) {
-    return jsonResponse({ error: "请输入有效的 X 链接或 @handle" }, 400);
+  if (!handle) {
+    return jsonResponse({ error: "请输入有效的 X 推文链接或 @handle" }, 400);
   }
 
-  // Automatically pull real Bio, avatar, tweet text & initial metrics snapshot when a tweet URL is posted;
-  // for profile-only submissions, still pull real pbs.twimg.com avatar + bio so no broken unavatar fallback.
-  let fx = { ok: false };
-  if (tweetId) {
-    fx = await fetchFxTwitter(handle, tweetId);
+  const xUrl = tweetId ? `https://x.com/${handle}/status/${tweetId}` : `https://x.com/${handle}`;
+
+  const existing = await env.DB.prepare(
+    "SELECT id, handle, tweet_id, COALESCE(NULLIF(bumped_at, ''), created_at) AS bumped_at FROM ships WHERE LOWER(handle) = LOWER(?) AND status = 'active' ORDER BY COALESCE(NULLIF(bumped_at, ''), created_at) DESC LIMIT 1"
+  ).bind(handle).first();
+
+  // Guard against accidental or malicious downgrade: never wipe an existing tweet card with a bare profile/@handle submission
+  if (existing && existing.tweet_id && !tweetId) {
+    return jsonResponse({
+      ok: true,
+      id: existing.id,
+      handle: existing.handle || handle,
+      preserved: true,
+      bumped: false,
+      message: "该账号已在墙上，贴新推文链接可顶到最前"
+    }, 200);
   }
+
   if (!fx.ok) {
     const prof = await fetchXProfileMeta(handle);
     if (prof.ok) {
@@ -159,10 +209,6 @@ export async function onRequestPost({ request, env }) {
   const likes = fx.ok ? fx.likes : 0;
   const replies = fx.ok ? fx.replies : 0;
   const views = fx.ok ? fx.views : 0;
-
-  const existing = await env.DB.prepare(
-    "SELECT id, tweet_id, COALESCE(NULLIF(bumped_at, ''), created_at) AS bumped_at FROM ships WHERE LOWER(handle) = LOWER(?) AND status = 'active' ORDER BY COALESCE(NULLIF(bumped_at, ''), created_at) DESC LIMIT 1"
-  ).bind(handle).first();
 
   const shipId = existing ? existing.id : `ship-${handle.toLowerCase()}-intro`;
   const isNewTweet = !existing || (Boolean(tweetId) && tweetId !== (existing.tweet_id || ""));
@@ -218,5 +264,16 @@ export async function onRequestPost({ request, env }) {
   );
 
   await env.DB.batch(stmts);
+  try {
+    await env.DB.batch([
+      env.DB.prepare(
+        "INSERT INTO submit_rate_limits (visitor_hash, handle, created_at) VALUES (?, ?, ?)"
+      ).bind(rlKey, handle, nowSec),
+      env.DB.prepare(
+        "DELETE FROM submit_rate_limits WHERE created_at < ?"
+      ).bind(nowSec - 3600)
+    ]);
+  } catch (_) {}
+
   return jsonResponse({ ok: true, id: shipId, handle, enriched: fx.ok, bumped: isNewTweet }, existing ? 200 : 201);
 }

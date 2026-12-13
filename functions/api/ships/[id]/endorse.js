@@ -1,8 +1,9 @@
-import { HANDLE_RE, checkInviteCode, jsonResponse } from "../../../_lib/utils.js";
+import { HANDLE_RE, isBotUserAgent, isSameOriginRequest, jsonResponse } from "../../../_lib/utils.js";
 
 export async function onRequestPost({ request, env, params }) {
-  if (!checkInviteCode(request, env)) {
-    return jsonResponse({ error: "群口令不正确，请在群公告查看最新 4 位口令。" }, 403);
+  const ua = request.headers.get("User-Agent") || "";
+  if (isBotUserAgent(ua) || !isSameOriginRequest(request)) {
+    return jsonResponse({ error: "请使用浏览器提交" }, 403);
   }
 
   const shipId = String(params.id || "").trim();

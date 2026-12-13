@@ -1,6 +1,128 @@
-export const TWEET_URL_RE = /^https?:\/\/(?:www\.)?(?:x\.com|twitter\.com)\/([A-Za-z0-9_]{1,15})\/status\/(\d+)/i;
+export const TWEET_URL_RE = /(?:https?:\/\/)?(?:www\.|mobile\.|m\.)?(?:x\.com|twitter\.com|fxtwitter\.com|vxtwitter\.com|fixupx\.com|fixvx\.com)\/(?:i\/web\/)?([A-Za-z0-9_]{1,15})\/status(?:es)?\/(\d{5,25})/i;
+export const I_STATUS_URL_RE = /(?:https?:\/\/)?(?:www\.|mobile\.|m\.)?(?:x\.com|twitter\.com|fxtwitter\.com|vxtwitter\.com|fixupx\.com|fixvx\.com)\/i\/(?:web\/)?status(?:es)?\/(\d{5,25})/i;
+export const ARTICLE_URL_RE = /(?:https?:\/\/)?(?:www\.|mobile\.|m\.)?(?:x\.com|twitter\.com)\/([A-Za-z0-9_]{1,15})\/article\/(\d{5,25})/i;
+export const PROFILE_URL_RE = /(?:https?:\/\/)?(?:www\.|mobile\.|m\.)?(?:x\.com|twitter\.com|fxtwitter\.com|vxtwitter\.com|fixupx\.com|fixvx\.com)\/([A-Za-z0-9_]{1,15})(?=$|[/?#\s，。！？,;:)\]）】》>])/i;
 export const HANDLE_RE = /^[A-Za-z0-9_]{1,15}$/;
+const RESERVED_HANDLES = new Set([
+  "home", "explore", "notifications", "messages", "i", "web", "search",
+  "settings", "compose", "intent", "share", "hashtag", "status", "statuses",
+  "article", "tos", "privacy", "login", "signup", "logout", "account", "about"
+]);
 const BOT_UA_RE = /(bot|crawler|spider|preview|facebookexternalhit|slackbot|whatsapp|telegrambot|curl|wget|python-requests|headless)/i;
+
+function normalizeInputText(raw) {
+  return String(raw || "")
+    .replace(/[\u200B-\u200D\uFEFF\u2060]/g, "")
+    .replace(/\u3000/g, " ")
+    .replace(/＠/g, "@")
+    .trim();
+}
+
+export function extractXFromText(raw) {
+  const text = normalizeInputText(raw);
+  if (!text) return null;
+
+  const mIStatus = I_STATUS_URL_RE.exec(text);
+  if (mIStatus) {
+    return { kind: "tweet_unknown_author", handle: "", tweetId: mIStatus[1], matchedText: mIStatus[0] };
+  }
+
+  const mTweet = TWEET_URL_RE.exec(text);
+  if (mTweet) {
+    const h = mTweet[1];
+    const id = mTweet[2];
+    if (h.toLowerCase() === "i" || h.toLowerCase() === "web") {
+      return { kind: "tweet_unknown_author", handle: "", tweetId: id, matchedText: mTweet[0] };
+    }
+    if (!RESERVED_HANDLES.has(h.toLowerCase())) {
+      return { kind: "tweet", handle: h, tweetId: id, matchedText: mTweet[0] };
+    }
+  }
+
+  const mArticle = ARTICLE_URL_RE.exec(text);
+  if (mArticle) {
+    const h = mArticle[1];
+    if (h.toLowerCase() === "i") {
+      return { kind: "article_shortlink", handle: "", tweetId: "", matchedText: mArticle[0] };
+    }
+    if (!RESERVED_HANDLES.has(h.toLowerCase())) {
+      return { kind: "profile", handle: h, tweetId: "", matchedText: mArticle[0] };
+    }
+  }
+
+  const mProfile = PROFILE_URL_RE.exec(text);
+  if (mProfile) {
+    const h = mProfile[1];
+    if (!RESERVED_HANDLES.has(h.toLowerCase())) {
+      return { kind: "profile", handle: h, tweetId: "", matchedText: mProfile[0] };
+    }
+  }
+
+  const bare = text.replace(/^@/, "");
+  if (HANDLE_RE.test(bare) && !RESERVED_HANDLES.has(bare.toLowerCase())) {
+    return { kind: "profile", handle: bare, tweetId: "", matchedText: text };
+  }
+
+  const mMention = /(?:^|[\s，。！？,;:(\[（【])@([A-Za-z0-9_]{2,15})(?=$|[\s，。！？,;:)\]）】])/.exec(text);
+  if (mMention && !RESERVED_HANDLES.has(mMention[1].toLowerCase())) {
+    return { kind: "profile", handle: mMention[1], tweetId: "", matchedText: `@${mMention[1]}` };
+  }
+
+  return null;
+}
+
+export function parseXSubmission(rawUrlInput, rawSummaryInput = "") {
+  const cleanUrl = normalizeInputText(rawUrlInput);
+  const cleanSummary = normalizeInputText(rawSummaryInput);
+
+  const pPrimary = extractXFromText(cleanUrl);
+  const pSecondary = extractXFromText(cleanSummary);
+
+  const isTweetKind = (p) => p && (p.kind === "tweet" || p.kind === "tweet_unknown_author");
+  const isValidKind = (p) => p && (p.kind === "tweet" || p.kind === "tweet_unknown_author" || p.kind === "profile");
+
+  let picked = null;
+  let summary = cleanSummary;
+
+  if (isTweetKind(pPrimary)) {
+    picked = pPrimary;
+  } else if (isTweetKind(pSecondary)) {
+    // User pasted tweet URL into the secondary box and put text in the primary box
+    picked = pSecondary;
+    summary = cleanUrl;
+  } else if (isValidKind(pPrimary)) {
+    picked = pPrimary;
+  } else if (isValidKind(pSecondary)) {
+    picked = pSecondary;
+    summary = cleanUrl;
+  } else if (pPrimary?.kind === "article_shortlink" || pSecondary?.kind === "article_shortlink") {
+    return {
+      ok: false,
+      reason: "article_shortlink",
+      error: "这是 X 文章短链，请粘贴对应推文链接（含 /status/）或你的 @handle"
+    };
+  } else {
+    return {
+      ok: false,
+      reason: "invalid",
+      error: "请输入有效的 X 推文链接或 @handle"
+    };
+  }
+
+  // Strip the matched URL out of summary if summary itself was just that URL
+  if (summary && picked.matchedText && summary.includes(picked.matchedText)) {
+    const stripped = summary.replace(picked.matchedText, "").replace(/\s+/g, " ").trim();
+    summary = stripped;
+  }
+
+  return {
+    ok: true,
+    kind: picked.kind,
+    handle: picked.handle,
+    tweetId: picked.tweetId,
+    summary: summary.slice(0, 140)
+  };
+}
 
 export function jsonResponse(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -74,6 +196,25 @@ export async function makeVisitorHash(request) {
   return hex.slice(0, 24);
 }
 
+export async function makeRateLimitKey(request) {
+  const rawIp = request.headers.get("CF-Connecting-IP") || request.headers.get("X-Forwarded-For") || "127.0.0.1";
+  const ip = rawIp.split(",")[0].trim() || "127.0.0.1";
+  const hex = await sha256Hex(`rl|${ip}`);
+  return hex.slice(0, 24);
+}
+
+export function isSameOriginRequest(request) {
+  const origin = (request.headers.get("Origin") || "").trim();
+  if (!origin) return true;
+  try {
+    const reqHost = new URL(request.url).host.toLowerCase();
+    const originHost = new URL(origin).host.toLowerCase();
+    return originHost === reqHost;
+  } catch (_) {
+    return false;
+  }
+}
+
 function decodeHtmlEntities(str) {
   return str
     .replace(/&amp;/g, "&")
@@ -99,9 +240,10 @@ export function extractTweetTextFromOembedHtml(html) {
 }
 
 export async function fetchFxTwitter(handle, tweetId) {
-  if (!handle || !tweetId) return { ok: false };
+  if (!tweetId) return { ok: false };
+  const routeHandle = handle ? String(handle).trim() : "i";
   try {
-    const api = `https://api.fxtwitter.com/${encodeURIComponent(handle)}/status/${encodeURIComponent(tweetId)}`;
+    const api = `https://api.fxtwitter.com/${encodeURIComponent(routeHandle)}/status/${encodeURIComponent(tweetId)}`;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 6000);
     const res = await fetch(api, {
@@ -114,9 +256,11 @@ export async function fetchFxTwitter(handle, tweetId) {
     const t = data && data.tweet;
     if (!t) return { ok: false };
     const a = t.author || {};
+    const authorHandle = String(a.screen_name || "").trim().replace(/^@/, "");
     return {
       ok: true,
-      authorName: String(a.name || handle).trim().slice(0, 40),
+      authorHandle: HANDLE_RE.test(authorHandle) ? authorHandle : "",
+      authorName: String(a.name || authorHandle || handle || "").trim().slice(0, 40),
       bio: String(a.description || "").replace(/\s+/g, " ").trim().slice(0, 180),
       avatarUrl: String(a.avatar_url || "").trim(),
       followers: Number(a.followers || 0),

@@ -1,40 +1,82 @@
-# 出海 Builder 墙（`x-builder-wall`）
+# X · Builders (`x-builder-wall`)
 
-独立项目，包含「极简原生静态展示页 + 方案 A 公开认领闭环 + 微信群增量同步 CLI」。
+**多冒泡，不沉底。**
 
-## 目录结构
+一个极简、零成本部署在 **Cloudflare Pages + Functions + D1** 上的 X（Twitter）Builder 互助冒泡墙。免登录贴一条推文链接即可顶到最前，自动生成个人分享名片，并实时统计每次真人曝光与跳转归因。
 
-- `index.html` / `styles.css` / `app.js`：极简列表流静态展示页（零构建，直接双击或起静态服务即可预览）
-- `scripts/sync_group.py`：微信群增量同步 CLI（自动调 `weflow-cli` 导出、还原 `bit.ly`/`tinyurl` 短链、按 Handle 去重、补齐新成员短链、非破坏性合并写入 `data/`，并清理临时导出文件）
-- `wall-sync.cmd`：Windows 快捷命令入口
-- `data/builders.json` / `data/builders.js`：结构化成员真源与 `file://` 直开包装
-- `data/solitaire.txt`：同步后自动生成的全短链微信接龙文本
+- **在线体验**：https://x-builder-wall.pages.dev
 
-## CLI 用法
+---
 
-在项目根目录执行：
+## 核心特性
 
-```powershell
-# 1. 试跑查看差异（不改文件）
-.\wall-sync.cmd --dry-run
+- **零门槛冒泡**：无需注册、无需 X OAuth、无需付费 X API。直接粘贴推文链接、整段分享文案或 `@handle` 即可上墙，自动通过公开接口拉取头像、Bio、推文正文与互动数据。
+- **全形态链接容错**：兼容不带 `https://`、`mobile.x.com` / `twitter.com` / `fxtwitter.com` / `vxtwitter.com` / `fixupx.com`、`/i/status/<id>` 反查作者、混排分享文案与微信剪贴板零宽字符。
+- **个人分享名片与自定义来源归因**：自动生成 `/u/<handle>` 及 `/u/<handle>/<tag>`（如 `/u/yourname/wx`），在站内按帖子、按渠道实时查看曝光与真人跳转数。
+- **无感防刷与防覆写**：内置蜜罐字段、Bot UA / 跨站拦截、IP 哈希滑窗限流（10 分钟 3 次）、作者归属校验（防冒名顶替）及防纯主页降级覆盖已有推文，并保留 `ADMIN_TOKEN` 审核端点。
+- **双主题 + 微信内置浏览器友好**：支持跟随系统 / 深色 / 浅色切换，适配 iOS 微信输入框防缩放与外链一键复制。
 
-# 2. 正式增量同步默认群（熠辉的x+tutti互帮群）
-.\wall-sync.cmd
+---
 
-# 3. 同步其他微信群
-.\wall-sync.cmd --chatroom <群wxid>
+## 技术栈与架构
+
+- **前端**：原生 HTML / CSS / JS（零构建，位于 `public/`）
+- **后端**：Cloudflare Pages Functions（位于 `functions/`）
+- **数据库**：Cloudflare D1（SQLite，迁移脚本位于 `migrations/`）
+- **成本**：Cloudflare 免费层即可运行（`$0/月`）
+
+```text
+public/              静态前端（index.html / styles.css / app.js）
+functions/
+  api/ships.js       列表流与无口令提交（含智能解析、限流、防覆写）
+  api/stats.js       账号累计曝光、跳转与自定义 tag 归因查询
+  api/click.js       去重点击上报
+  api/ships/[id]/    点赞打招呼（wave）、刷新数据（refresh）、互评（endorse）
+  api/admin/         管理员审核（pin / unpin / hide / restore）
+  u/[handle]/        个人分享名片页 SSR 与来源归因记录
+  _lib/              链接解析器、公开抓取与共享视图工具
+migrations/          D1 SQLite 数据库迁移（0001 ~ 0008）
 ```
 
-## 预览方式
+---
 
-- 直接双击 `index.html`；
-- 或运行：
-  ```powershell
-  python -m http.server 8765
-  ```
-  打开 `http://127.0.0.1:8765/`。
+## 自部署指南（Cloudflare Pages + D1）
 
-## 定期自动更新
+### 1. 安装依赖并登录 Wrangler
 
-- 可直接在对话中使用 `/schedule`（或 `/automation`）配置定时执行 `D:\Users\cooper\Practice-Project\lab\x-builder-wall\wall-sync.cmd`；
-- 也可在 Windows 任务计划程序中按天/按周调用 `wall-sync.cmd`。
+```bash
+npm install
+npx wrangler login
+```
+
+### 2. 创建 D1 数据库并更新配置
+
+```bash
+npx wrangler d1 create x-builder-wall-db
+```
+
+将返回的 `database_id` 填入 `wrangler.toml` 中的 `[[d1_databases]]` 配置。
+
+### 3. 本地开发与验证
+
+```bash
+npm run db:migrate:local
+npm run dev
+```
+
+打开 `http://127.0.0.1:8788` 即可本地预览。
+
+### 4. 部署到线上
+
+```bash
+npm run db:migrate:remote
+npm run deploy
+```
+
+如需启用管理员隐藏/置顶接口（`POST /api/admin/moderate`），在 Cloudflare Pages 项目设置中配置环境变量 `ADMIN_TOKEN`。
+
+---
+
+## License
+
+[MIT](./LICENSE)

@@ -298,8 +298,8 @@ export async function renderSharePage({ request, env, handle: rawHandleInput, ra
     <div class="wall-cta-left">
       ${peerAvatars.length > 0 ? `<div class="peer-stack">${peerAvatars.map((u) => `<span class="peer-ava"><img src="${esc(u)}" alt="" /></span>`).join("")}</div>` : ""}
       <div class="wall-cta-copy">
-        <span class="wall-cta-title">生成你的零广告 X 名片</span>
-        <span class="wall-cta-sub">${totalCount} 位同行在墙上冒泡</span>
+        <span class="wall-cta-title">多冒泡，不沉底</span>
+        <span class="wall-cta-sub">${totalCount} 位同行在墙上互推 · 免登录贴推文上顶</span>
       </div>
     </div>
     <span class="wall-cta-btn">去看看 ${ICO_ARROW}</span>

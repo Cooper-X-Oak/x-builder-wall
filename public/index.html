@@ -42,19 +42,14 @@
     <!-- 极简印刷级 Hero 标语 -->
     <section class="hero-head">
       <h1 class="hero-title">
-        <span>贴一条推文，</span><span class="hero-stroke">冒泡并拿零广告名片。</span>
+        <span>多冒泡，</span><span class="hero-stroke">不沉底</span>
       </h1>
+      <p class="hero-sub">免登录贴 X 推文立刻顶到最前 · 每次真人点击实时可见</p>
     </section>
 
-    <!-- 首屏核心交互舱：带 3 段通关微进度条 -->
+    <!-- 首屏核心交互舱 -->
     <section class="composer-wrap" aria-label="粘贴推文冒泡">
       <form id="submitForm" class="composer-box">
-        <div class="composer-segs" aria-hidden="true">
-          <span class="seg" id="seg1"></span>
-          <span class="seg" id="seg2"></span>
-          <span class="seg" id="seg3"></span>
-        </div>
-
         <div class="composer-main">
           <span class="composer-ico" aria-hidden="true">
             <svg viewBox="0 0 24 24" width="15" height="15"><path fill="currentColor" d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
@@ -65,19 +60,27 @@
             class="composer-input"
             required
             autocomplete="off"
-            placeholder="x.com/yourhandle/status/..."
-            aria-label="粘贴 X 推文链接"
+            placeholder="粘贴 X 推文链接或 @handle"
+            aria-label="粘贴 X 推文链接或 @handle"
+          />
+          <input
+            type="text"
+            id="fWebsite"
+            name="website"
+            class="hp-field"
+            tabindex="-1"
+            autocomplete="off"
+            aria-hidden="true"
           />
           <button type="submit" class="composer-submit" id="submitBtn" aria-label="冒泡" title="冒泡 ↑">
-            <svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true">
+            <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
               <path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M10 15V5M5.5 9.5 10 5l4.5 4.5"/>
             </svg>
           </button>
         </div>
 
         <div class="composer-extra hidden" id="composerExtra">
-          <input type="text" id="fSummary" class="composer-sub-input" maxlength="140" placeholder="补充一句话（可选，贴推文自动抓取）" aria-label="补充一句话" />
-          <input type="text" id="fInviteCode" class="composer-code-input" maxlength="16" placeholder="口令" aria-label="口令" />
+          <input type="text" id="fSummary" class="composer-sub-input" maxlength="140" placeholder="一句话介绍自己在做什么（可选）" aria-label="一句话介绍" />
         </div>
 
         <div class="form-error hidden" id="submitError"></div>
