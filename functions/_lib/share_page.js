@@ -1,4 +1,4 @@
-import { inferTrafficTag, isBotUserAgent, makeVisitorHash, postMetricId } from "./utils.js";
+import { inferTrafficTag, isBotUserAgent, isValidHandle, makeVisitorHash, postMetricId } from "./utils.js";
 
 function esc(str) {
   return String(str || "")
@@ -56,7 +56,7 @@ async function recordPageView(request, env, row, tag) {
 
 export async function renderSharePage({ request, env, handle: rawHandleInput, rawTag = "", waitUntil }) {
   const rawHandle = String(rawHandleInput || "").trim().replace(/^@/, "");
-  if (!/^[A-Za-z0-9_]{1,15}$/.test(rawHandle)) {
+  if (!isValidHandle(rawHandle)) {
     return new Response("Not Found", { status: 404 });
   }
 

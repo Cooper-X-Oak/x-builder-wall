@@ -13,105 +13,137 @@
 
   <header class="topbar">
     <div class="shell topbar-inner">
-      <div class="brand" aria-label="X Builders">
-        <span class="brand-mark">
-          <svg class="brand-logo" viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
-            <path fill="currentColor" d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
-          </svg>
-        </span>
-        <div class="brand-avatars" id="brandAvatars" aria-hidden="true"></div>
-        <span class="brand-live">
-          <span class="brand-dot" aria-hidden="true"></span>
-          <span class="brand-count" id="totalCount"></span>
-        </span>
+      <div class="topbar-left">
+        <a class="brand" href="/" aria-label="X Builders">
+          <span class="brand-mark">
+            <svg class="brand-logo" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
+              <path fill="currentColor" d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
+            </svg>
+          </span>
+          <span class="brand-live" title="墙上人数">
+            <span class="brand-dot" aria-hidden="true"></span>
+            <span class="brand-count" id="totalCount"></span>
+          </span>
+        </a>
+        <button type="button" class="receipt-chip hidden" id="receiptBar" title="查看我的归因明细"></button>
       </div>
 
+      <!-- 顶栏正中唯一主焦点：常驻免登录冒泡输入 -->
+      <div class="topbar-composer">
+        <form id="submitForm" class="composer-box">
+          <div class="composer-main">
+            <input
+              type="text"
+              id="fXUrl"
+              class="composer-input"
+              required
+              autocomplete="off"
+              placeholder="免登录 · 贴推文或 @handle 冒泡"
+              aria-label="粘贴 X 推文链接或 @handle"
+            />
+            <input
+              type="text"
+              id="fWebsite"
+              name="website"
+              class="hp-field"
+              tabindex="-1"
+              autocomplete="off"
+              aria-hidden="true"
+            />
+            <button type="submit" class="composer-submit" id="submitBtn" aria-label="冒泡" title="冒泡 ↑">
+              <svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true">
+                <path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M10 15V5M5.5 9.5 10 5l4.5 4.5"/>
+              </svg>
+            </button>
+          </div>
+          <div class="composer-popover hidden" id="composerPopover">
+            <div class="composer-extra hidden" id="composerExtra">
+              <input type="text" id="fSummary" class="composer-sub-input" maxlength="140" placeholder="一句话介绍自己在做什么（可选）" aria-label="一句话介绍" />
+            </div>
+            <div class="form-error hidden" id="submitError"></div>
+          </div>
+        </form>
+      </div>
+
+      <!-- 顶栏右侧纯图标工具组：按需展开搜索 + 常驻 3D/列表切换 + 主题 -->
       <div class="topbar-right">
-        <div class="search-wrap">
-          <svg class="search-ico" viewBox="0 0 20 20" width="14" height="14" aria-hidden="true">
-            <path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M9 15a6 6 0 1 0 0-12 6 6 0 0 0 0 12zm8 2-3.6-3.6"/>
-          </svg>
-          <input type="search" id="searchInput" class="search-clean" placeholder="@handle" aria-label="搜索" />
+        <div class="search-dock" id="searchDock">
+          <button type="button" class="icon-tool-btn" id="searchToggleBtn" aria-label="搜索" title="搜索 (/)">
+            <svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true">
+              <path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M9 15a6 6 0 1 0 0-12 6 6 0 0 0 0 12zm8 2-3.6-3.6"/>
+            </svg>
+          </button>
+          <input type="search" id="searchInput" class="search-expand-input" placeholder="搜 @handle 或内容" aria-label="搜索" />
+          <button type="button" class="search-clear-btn hidden" id="searchClearBtn" aria-label="清除搜索" title="清除">×</button>
         </div>
-        <button type="button" class="theme-btn" id="themeBtn" aria-label="切换主题" title="跟随系统"></button>
+
+        <div class="view-icon-seg hidden" id="viewSwitch" role="radiogroup" aria-label="切换视图">
+          <button type="button" class="vis-btn is-active" data-tweet-view="sphere" role="radio" aria-checked="true" aria-label="3D 卡片视图" title="3D 卡片">
+            <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="1.6"/><path fill="none" stroke="currentColor" stroke-width="1.5" d="M3 10h14M10 3c-3.1 2.7-3.1 11.3 0 14 3.1-2.7 3.1-11.3 0-14"/></svg>
+          </button>
+          <button type="button" class="vis-btn" data-tweet-view="list" role="radio" aria-checked="false" aria-label="列表视图" title="列表视图">
+            <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" d="M3.5 5.5h13M3.5 10h13M3.5 14.5h13"/></svg>
+          </button>
+        </div>
+
+        <button type="button" class="icon-tool-btn" id="themeBtn" aria-label="切换主题" title="跟随系统"></button>
+      </div>
+    </div>
+
+    <!-- 提交成功轻悬浮分享条（不挤占常态首屏，可随时关闭） -->
+    <div class="share-banner-wrap hidden" id="shareReadyBox">
+      <div class="shell">
+        <div class="share-banner">
+          <div class="share-banner-left">
+            <span class="share-dot" aria-hidden="true"></span>
+            <span class="share-ok" id="shareReadyHandle">@handle ↑</span>
+            <a class="share-url-link" id="previewShareReadyLink" href="#" target="_blank" rel="noopener noreferrer"></a>
+          </div>
+          <div class="share-banner-controls">
+            <div class="mode-seg mode-seg-inv" id="shareReadyModeSeg" role="radiogroup" aria-label="分享链接类型">
+              <button type="button" class="mode-seg-btn is-active" data-mode="card" role="radio" aria-checked="true">卡片</button>
+              <button type="button" class="mode-seg-btn" data-mode="go" role="radio" aria-checked="false">直达</button>
+            </div>
+            <div class="tag-slot">
+              <span class="tag-slash">/</span>
+              <input type="text" id="shareTagInput" class="tag-input" maxlength="20" placeholder="tag" aria-label="自定义来源尾巴" title="可选：加自定义来源尾巴如 wx / jielong" />
+            </div>
+            <button type="button" class="share-copy-pill" id="copyShareReadyBtn">复制卡片链接</button>
+            <button type="button" class="share-close-btn" id="shareReadyCloseBtn" aria-label="关闭" title="关闭">×</button>
+          </div>
+        </div>
       </div>
     </div>
   </header>
 
   <main class="shell page-main">
-    <!-- 极简印刷级 Hero 标语 -->
-    <section class="hero-head">
-      <h1 class="hero-title">
-        <span>多冒泡，</span><span class="hero-stroke">不沉底</span>
-      </h1>
-      <p class="hero-sub">免登录贴 X 推文立刻顶到最前 · 每次真人点击实时可见</p>
-    </section>
-
-    <!-- 首屏核心交互舱 -->
-    <section class="composer-wrap" aria-label="粘贴推文冒泡">
-      <form id="submitForm" class="composer-box">
-        <div class="composer-main">
-          <span class="composer-ico" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="15" height="15"><path fill="currentColor" d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
-          </span>
-          <input
-            type="text"
-            id="fXUrl"
-            class="composer-input"
-            required
-            autocomplete="off"
-            placeholder="粘贴 X 推文链接或 @handle"
-            aria-label="粘贴 X 推文链接或 @handle"
-          />
-          <input
-            type="text"
-            id="fWebsite"
-            name="website"
-            class="hp-field"
-            tabindex="-1"
-            autocomplete="off"
-            aria-hidden="true"
-          />
-          <button type="submit" class="composer-submit" id="submitBtn" aria-label="冒泡" title="冒泡 ↑">
-            <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true">
-              <path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M10 15V5M5.5 9.5 10 5l4.5 4.5"/>
-            </svg>
+    <!-- 首屏直接进入内容舞台：3D 滚动推文卡片（微控叠层内嵌底部）或列表视图 -->
+    <section class="tweet-showcase hidden" id="tweetShowcase" aria-label="冒泡帖子">
+      <div class="sphere-stage-wrap" id="sphereStageWrap">
+        <div class="sphere-stage" id="sphereStage">
+          <div class="sphere-orbit" aria-hidden="true"></div>
+          <div class="sphere-orbit sphere-orbit-cross" aria-hidden="true"></div>
+          <div class="sphere-world" id="sphereWorld"></div>
+        </div>
+        <div class="sphere-pill-group sphere-cam-controls hidden" id="sphereCamControls">
+          <button type="button" class="dock-btn dock-ico" id="spherePrevBtn" aria-label="上一条" title="上一条">
+            <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" d="M12.5 5 7.5 10l5 5"/></svg>
           </button>
-        </div>
-
-        <div class="composer-extra hidden" id="composerExtra">
-          <input type="text" id="fSummary" class="composer-sub-input" maxlength="140" placeholder="一句话介绍自己在做什么（可选）" aria-label="一句话介绍" />
-        </div>
-
-        <div class="form-error hidden" id="submitError"></div>
-      </form>
-
-      <!-- 提交成功高对比名片分享条（支持可选自定义尾巴 tag） -->
-      <div class="share-banner hidden" id="shareReadyBox">
-        <div class="share-banner-left">
-          <span class="share-dot" aria-hidden="true"></span>
-          <span class="share-ok" id="shareReadyHandle">@handle ↑</span>
-          <a class="share-url-link" id="previewShareReadyLink" href="#" target="_blank" rel="noopener noreferrer"></a>
-        </div>
-        <div class="share-banner-right">
-          <div class="tag-slot">
-            <span class="tag-slash">/</span>
-            <input type="text" id="shareTagInput" class="tag-input" maxlength="20" placeholder="tag" aria-label="自定义来源尾巴" title="可选：加自定义来源尾巴如 wx / xhs" />
-          </div>
-          <button type="button" class="share-copy-pill" id="copyShareReadyBtn">复制链接</button>
+          <button type="button" class="dock-btn dock-ico" id="spherePauseBtn" aria-label="暂停旋转" title="暂停旋转"></button>
+          <button type="button" class="dock-btn dock-ico" id="sphereNextBtn" aria-label="下一条" title="下一条">
+            <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" d="M7.5 5 12.5 10l-5 5"/></svg>
+          </button>
+          <button type="button" class="dock-btn dock-ico" id="sphereResetBtn" aria-label="复位视角" title="复位视角">
+            <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="M4 4.5v4.2h4.2M4.3 8.7A6.5 6.5 0 1 1 6 14.8"/></svg>
+          </button>
+          <span class="dock-counter" id="sphereCounter">1 / 1</span>
         </div>
       </div>
+
+      <ul class="tweet-list hidden" id="tweetList" aria-live="polite"></ul>
     </section>
 
-    <div class="receipt-wrap">
-      <div class="receipt-pill hidden" id="receiptBar"></div>
-    </div>
-
-    <!-- 冒泡推文流 -->
-    <ul class="tweet-list" id="tweetList" aria-live="polite"></ul>
-
-    <!-- 真人名片墙（2列呼吸感网格） -->
-    <div class="wall-divider hidden" id="wallDivider" aria-hidden="true"></div>
+    <!-- 真人名片墙（留白自然分组，克制画框） -->
     <ul class="member-grid" id="memberGrid" aria-live="polite"></ul>
 
     <div class="empty-state hidden" id="emptyState">
@@ -138,11 +170,20 @@
         </div>
       </div>
 
-      <div class="tag-builder">
-        <span class="tb-prefix" id="tbPrefix">/u/handle</span>
-        <span class="tb-slash">/</span>
-        <input type="text" id="tbTagInput" class="tb-input" maxlength="20" placeholder="自定义tag如wx" aria-label="自定义来源尾巴" />
-        <button type="button" class="tb-copy" id="tbCopyBtn">复制</button>
+      <div class="tb-wrap">
+        <div class="tb-head">
+          <span class="tb-label">追踪链接类型</span>
+          <div class="mode-seg" id="statsModeSeg" role="radiogroup" aria-label="追踪链接类型">
+            <button type="button" class="mode-seg-btn is-active" data-mode="card" role="radio" aria-checked="true">卡片 /u</button>
+            <button type="button" class="mode-seg-btn" data-mode="go" role="radio" aria-checked="false">直达 /go</button>
+          </div>
+        </div>
+        <div class="tag-builder">
+          <span class="tb-prefix" id="tbPrefix">/u/handle</span>
+          <span class="tb-slash">/</span>
+          <input type="text" id="tbTagInput" class="tb-input" maxlength="20" placeholder="自定义tag如wx" aria-label="自定义来源尾巴" />
+          <button type="button" class="tb-copy" id="tbCopyBtn">复制</button>
+        </div>
       </div>
 
       <div class="stats-sec">
@@ -153,6 +194,69 @@
       <div class="stats-sec">
         <div class="stats-sec-title">按帖子独立统计</div>
         <ul class="stats-list" id="statsPostList"></ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3D 卡片点击后的帖子完整详情浮层 -->
+  <div class="stats-backdrop hidden" id="postDetailModal" role="dialog" aria-modal="true" aria-label="帖子详情">
+    <div class="stats-panel detail-panel">
+      <div class="detail-bar">
+        <span class="detail-counter" id="detailCounter">1 / 1</span>
+        <div class="detail-nav">
+          <button type="button" class="stats-close" id="detailPrevBtn" aria-label="上一条" title="上一条 (←)">‹</button>
+          <button type="button" class="stats-close" id="detailNextBtn" aria-label="下一条" title="下一条 (→)">›</button>
+          <button type="button" class="stats-close" id="detailCloseBtn" aria-label="关闭" title="关闭 (Esc)">×</button>
+        </div>
+      </div>
+      <div id="detailBody"></div>
+    </div>
+  </div>
+
+  <!-- 分享链接选择浮层（直达跳转 / 名片卡片） -->
+  <div class="stats-backdrop hidden" id="shareModal" role="dialog" aria-modal="true" aria-label="分享链接">
+    <div class="stats-panel share-panel">
+      <div class="stats-head">
+        <span class="stats-title" id="shareModalTitle">@handle · 分享链接</span>
+        <button type="button" class="stats-close" id="shareModalCloseBtn" aria-label="关闭">×</button>
+      </div>
+
+      <div class="share-mode-grid" id="shareModalModes" role="radiogroup" aria-label="选择分享方式">
+        <button type="button" class="share-mode-card is-active" data-mode="card" role="radio" aria-checked="true">
+          <div class="smc-top">
+            <span class="smc-name">名片卡片</span>
+            <span class="smc-route">/u</span>
+          </div>
+          <span class="smc-desc">含推文预览与一键复制 · 适合单发</span>
+        </button>
+        <button type="button" class="share-mode-card" data-mode="go" role="radio" aria-checked="false">
+          <div class="smc-top">
+            <span class="smc-name">直达跳转</span>
+            <span class="smc-route">/go</span>
+          </div>
+          <span class="smc-desc">无中间页秒跳 X · 适合群接龙</span>
+        </button>
+      </div>
+
+      <div class="share-preview-box">
+        <a class="share-preview-url" id="shareModalPreview" href="#" target="_blank" rel="noopener noreferrer"></a>
+      </div>
+
+      <div class="share-tag-row">
+        <div class="share-tag-input-wrap">
+          <span class="tb-slash">/</span>
+          <input type="text" id="shareModalTagInput" class="tb-input" maxlength="20" placeholder="可选来源尾巴，如 wx" aria-label="可选来源尾巴" />
+        </div>
+        <div class="share-tag-chips" id="shareTagChips">
+          <button type="button" class="tag-chip" data-tag="wx">wx</button>
+          <button type="button" class="tag-chip" data-tag="jielong">jielong</button>
+          <button type="button" class="tag-chip" data-tag="xhs">xhs</button>
+        </div>
+      </div>
+
+      <div class="share-modal-actions">
+        <button type="button" class="btn-solid share-primary-btn" id="shareModalCopyBtn">复制卡片链接</button>
+        <a class="btn-ghost share-test-btn" id="shareModalTestLink" href="#" target="_blank" rel="noopener noreferrer">打开测试 ↗</a>
       </div>
     </div>
   </div>

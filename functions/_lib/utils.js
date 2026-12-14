@@ -3,11 +3,16 @@ export const I_STATUS_URL_RE = /(?:https?:\/\/)?(?:www\.|mobile\.|m\.)?(?:x\.com
 export const ARTICLE_URL_RE = /(?:https?:\/\/)?(?:www\.|mobile\.|m\.)?(?:x\.com|twitter\.com)\/([A-Za-z0-9_]{1,15})\/article\/(\d{5,25})/i;
 export const PROFILE_URL_RE = /(?:https?:\/\/)?(?:www\.|mobile\.|m\.)?(?:x\.com|twitter\.com|fxtwitter\.com|vxtwitter\.com|fixupx\.com|fixvx\.com)\/([A-Za-z0-9_]{1,15})(?=$|[/?#\s，。！？,;:)\]）】》>])/i;
 export const HANDLE_RE = /^[A-Za-z0-9_]{1,15}$/;
-const RESERVED_HANDLES = new Set([
+export const RESERVED_HANDLES = new Set([
   "home", "explore", "notifications", "messages", "i", "web", "search",
   "settings", "compose", "intent", "share", "hashtag", "status", "statuses",
   "article", "tos", "privacy", "login", "signup", "logout", "account", "about"
 ]);
+
+export function isValidHandle(raw) {
+  const h = String(raw || "").trim().replace(/^@/, "");
+  return HANDLE_RE.test(h) && !RESERVED_HANDLES.has(h.toLowerCase());
+}
 const BOT_UA_RE = /(bot|crawler|spider|preview|facebookexternalhit|slackbot|whatsapp|telegrambot|curl|wget|python-requests|headless)/i;
 
 function normalizeInputText(raw) {
