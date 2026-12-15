@@ -85,14 +85,21 @@
     statsModal: document.getElementById("statsModal"),
     statsTitle: document.getElementById("statsTitle"),
     statsCloseBtn: document.getElementById("statsCloseBtn"),
+    statsBody: document.getElementById("statsBody"),
     kpiViews: document.getElementById("kpiViews"),
     kpiClicks: document.getElementById("kpiClicks"),
-    statsModeSeg: document.getElementById("statsModeSeg"),
-    tbPrefix: document.getElementById("tbPrefix"),
-    tbTagInput: document.getElementById("tbTagInput"),
-    tbCopyBtn: document.getElementById("tbCopyBtn"),
+    statsTabs: document.getElementById("statsTabs"),
+    statsTabTags: document.getElementById("statsTabTags"),
+    statsTabPosts: document.getElementById("statsTabPosts"),
+    statsTagCount: document.getElementById("statsTagCount"),
+    statsPostCount: document.getElementById("statsPostCount"),
+    statsTagsPanel: document.getElementById("statsTagsPanel"),
+    statsPostsPanel: document.getElementById("statsPostsPanel"),
+    statsTagsHead: document.getElementById("statsTagsHead"),
+    statsPostsHead: document.getElementById("statsPostsHead"),
     statsTagList: document.getElementById("statsTagList"),
     statsPostList: document.getElementById("statsPostList"),
+    statsOpenShareBtn: document.getElementById("statsOpenShareBtn"),
     postDetailModal: document.getElementById("postDetailModal"),
     detailCounter: document.getElementById("detailCounter"),
     detailPrevBtn: document.getElementById("detailPrevBtn"),
@@ -266,8 +273,7 @@
 
   const copyResetTimers = {
     banner: null,
-    modal: null,
-    stats: null
+    modal: null
   };
 
   function clearCopyResetTimer(key) {
@@ -287,14 +293,6 @@
     if (els.copyShareReadyBtn) {
       els.copyShareReadyBtn.textContent = `复制${shareModeLabel(state.shareMode)}链接`;
     }
-  }
-
-  function refreshStatsLinkBuilder() {
-    const h = els.statsModal && els.statsModal.dataset.handle;
-    if (!h || !els.tbPrefix) return;
-    clearCopyResetTimer("stats");
-    els.tbPrefix.textContent = `${routePrefixOf(state.shareMode)}/${h}`;
-    if (els.tbCopyBtn) els.tbCopyBtn.textContent = "复制";
   }
 
   function refreshShareModal() {
@@ -324,10 +322,8 @@
 
   function syncShareModeControls() {
     syncModeGroup(els.shareReadyModeSeg, state.shareMode);
-    syncModeGroup(els.statsModeSeg, state.shareMode);
     syncModeGroup(els.shareModalModes, state.shareMode);
     refreshShareReadyBanner();
-    refreshStatsLinkBuilder();
     refreshShareModal();
   }
 
@@ -389,7 +385,7 @@
     const ini = initialOf(item.displayName, item.handle);
     const totalReach = (item.totalViews || 0) + (item.totalClicks || item.clickCount || 0);
     els.receiptBar.dataset.handle = item.handle;
-    els.receiptBar.title = "点击查看归因明细与自定义 tag 链接";
+    els.receiptBar.title = "查看我的归因数据";
     els.receiptBar.innerHTML = `
       <span class="mini-ava ${toneOf(item.handle)}" data-initial="${ini}">${avatarImg(item.handle, item.displayName, item.avatarUrl)}</span>
       <span>#${idx + 1}</span>
@@ -1176,51 +1172,180 @@
     }
   }
 
+  let statsReqId = 0;
+
+  const SYSTEM_TAG_LABELS = {
+    direct: "直接打开",
+    wechat: "微信",
+    wall: "冒泡墙",
+    x: "X"
+  };
+
+  function fmtExactOrCompact(n) {
+    const num = Number(n || 0);
+    if (!num || num <= 0) return "0";
+    if (num >= 10000) return fmtNum(num);
+    return String(num);
+  }
+
+  function safePostUrl(rawUrl, handle) {
+    const url = String(rawUrl || "").trim();
+    if (/^https?:\/\//i.test(url)) return url;
+    return `https://x.com/${encodeURIComponent(handle)}`;
+  }
+
+  function renderViewsCell(views, clicks) {
+    const v = Number(views || 0);
+    const c = Number(clicks || 0);
+    if (v === 0 && c > 0) {
+      return `<span class="stats-num is-dash" aria-label="无曝光记录">—</span>`;
+    }
+    return `<span class="stats-num is-views">${esc(fmtExactOrCompact(v))}</span>`;
+  }
+
+  function renderClicksCell(clicks) {
+    return `<span class="stats-num">${esc(fmtExactOrCompact(clicks))}</span>`;
+  }
+
+  function renderSourceLabel(rawTag) {
+    const key = String(rawTag || "").trim().toLowerCase();
+    if (Object.prototype.hasOwnProperty.call(SYSTEM_TAG_LABELS, key)) {
+      return `<span class="stats-source-sys">${esc(SYSTEM_TAG_LABELS[key])}</span>`;
+    }
+    return `<span class="stats-source-custom" title="/${esc(key)}">/${esc(key)}</span>`;
+  }
+
+  function setStatsTab(tab) {
+    const isPosts = tab === "posts";
+    if (els.statsTabTags) {
+      els.statsTabTags.classList.toggle("is-active", !isPosts);
+      els.statsTabTags.setAttribute("aria-selected", isPosts ? "false" : "true");
+    }
+    if (els.statsTabPosts) {
+      els.statsTabPosts.classList.toggle("is-active", isPosts);
+      els.statsTabPosts.setAttribute("aria-selected", isPosts ? "true" : "false");
+    }
+    if (els.statsTagsPanel) els.statsTagsPanel.classList.toggle("hidden", isPosts);
+    if (els.statsPostsPanel) els.statsPostsPanel.classList.toggle("hidden", !isPosts);
+    if (els.statsBody) els.statsBody.scrollTop = 0;
+  }
+
+  function closeStatsModal(shouldWake = true) {
+    statsReqId += 1;
+    if (els.statsModal) els.statsModal.classList.add("hidden");
+    if (shouldWake) wakeSphere();
+  }
+
   async function openStatsModal(handle) {
     if (!handle || !els.statsModal) return;
+    const reqId = ++statsReqId;
     els.statsModal.dataset.handle = handle;
     els.statsTitle.textContent = `@${handle} · 归因数据`;
-    els.tbTagInput.value = "";
-    syncShareModeControls();
-    els.kpiViews.textContent = "...";
-    els.kpiClicks.textContent = "...";
-    els.statsTagList.innerHTML = "";
-    els.statsPostList.innerHTML = "";
+    setStatsTab("tags");
+    els.kpiViews.textContent = "—";
+    els.kpiClicks.textContent = "—";
+    if (els.statsTagCount) els.statsTagCount.textContent = "";
+    if (els.statsPostCount) els.statsPostCount.textContent = "";
+    if (els.statsTagsHead) els.statsTagsHead.classList.add("hidden");
+    if (els.statsPostsHead) els.statsPostsHead.classList.add("hidden");
+    els.statsTagList.innerHTML = `<li class="stats-empty">加载中…</li>`;
+    els.statsPostList.innerHTML = `<li class="stats-empty">加载中…</li>`;
     els.statsModal.classList.remove("hidden");
 
     try {
       const res = await fetch(`/api/stats?handle=${encodeURIComponent(handle)}`, { headers: { Accept: "application/json" } });
       if (!res.ok) throw new Error("failed");
       const data = await res.json();
-      els.kpiViews.textContent = fmtNum(data.summary.totalViews || 0);
-      els.kpiClicks.textContent = fmtNum(data.summary.totalClicks || 0);
+      if (reqId !== statsReqId || els.statsModal.classList.contains("hidden")) return;
 
-      const fmtMetricPair = (views, clicks) => (
-        views === 0 && clicks > 0 ? `直跳 ${clicks}` : `曝光 ${views} · 跳转 ${clicks}`
-      );
-      const tags = data.byTag || [];
-      els.statsTagList.innerHTML = tags.length > 0
-        ? tags.map((t) => `
-            <li class="stats-row">
-              <span class="stats-row-main"><span class="stats-row-tag">/${esc(t.tag)}</span></span>
-              <span class="stats-row-nums">${fmtMetricPair(t.views, t.clicks)}</span>
-            </li>
-          `).join("")
-        : `<li class="stats-empty">暂无来源记录，给上面链接加个自定义 tag 发去群里即可追踪</li>`;
+      const summary = data.summary || {};
+      const totalViews = Number(summary.totalViews || 0);
+      const totalClicks = Number(summary.totalClicks || 0);
+      els.kpiViews.textContent = fmtExactOrCompact(totalViews);
+      els.kpiClicks.textContent = fmtExactOrCompact(totalClicks);
 
-      const posts = data.posts || [];
-      els.statsPostList.innerHTML = posts.length > 0
-        ? posts.map((p) => `
-            <li class="stats-row">
-              <span class="stats-row-main" title="${esc(p.tweetText || p.tweetUrl)}">${esc(p.tweetText ? p.tweetText.slice(0, 38) : (p.tweetId ? `status/${p.tweetId}` : "个人主页"))}</span>
-              <span class="stats-row-nums">${fmtMetricPair(p.views, p.clicks)}</span>
+      const tags = Array.isArray(data.byTag) ? data.byTag : [];
+      const overflow = data.overflow && Number(data.overflow.count || 0) > 0 ? data.overflow : null;
+      const unattr = data.unattributed && (Number(data.unattributed.views || 0) > 0 || Number(data.unattributed.clicks || 0) > 0)
+        ? data.unattributed
+        : null;
+      const realTagCount = tags.length + (overflow ? Number(overflow.count || 0) : 0);
+      if (els.statsTagCount) els.statsTagCount.textContent = realTagCount > 0 ? `(${realTagCount})` : "";
+
+      const tagRows = tags.map((t) => `
+        <li class="stats-line">
+          <span class="stats-cell-main">${renderSourceLabel(t.tag)}</span>
+          ${renderViewsCell(t.views, t.clicks)}
+          ${renderClicksCell(t.clicks)}
+        </li>
+      `);
+
+      const secondaryRows = [];
+      if (overflow) {
+        secondaryRows.push(`
+          <li class="stats-line is-secondary${secondaryRows.length === 0 && tagRows.length > 0 ? " is-secondary-first" : ""}">
+            <span class="stats-cell-main"><span class="stats-source-muted">其余 ${esc(overflow.count)} 个来源</span></span>
+            ${renderViewsCell(overflow.views, overflow.clicks)}
+            ${renderClicksCell(overflow.clicks)}
+          </li>
+        `);
+      }
+      if (unattr) {
+        secondaryRows.push(`
+          <li class="stats-line is-secondary${secondaryRows.length === 0 && tagRows.length > 0 ? " is-secondary-first" : ""}">
+            <span class="stats-cell-main"><span class="stats-source-muted">早期记录（未分渠道）</span></span>
+            ${renderViewsCell(unattr.views, unattr.clicks)}
+            ${renderClicksCell(unattr.clicks)}
+          </li>
+        `);
+      }
+
+      if (tagRows.length > 0 || secondaryRows.length > 0) {
+        if (els.statsTagsHead) els.statsTagsHead.classList.remove("hidden");
+        const hint = tagRows.length === 0
+          ? `<li class="stats-note">点击底部「生成追踪链接」，按渠道追踪新访客</li>`
+          : "";
+        els.statsTagList.innerHTML = tagRows.join("") + secondaryRows.join("") + hint;
+      } else {
+        if (els.statsTagsHead) els.statsTagsHead.classList.add("hidden");
+        els.statsTagList.innerHTML = `<li class="stats-empty">暂无来源记录，点击底部「生成追踪链接」发给朋友即可追踪</li>`;
+      }
+
+      const posts = Array.isArray(data.posts) ? data.posts : [];
+      const totalPosts = Number(summary.totalPosts ?? posts.length);
+      if (els.statsPostCount) els.statsPostCount.textContent = totalPosts > 0 ? `(${totalPosts})` : "";
+
+      if (posts.length > 0) {
+        if (els.statsPostsHead) els.statsPostsHead.classList.remove("hidden");
+        const postRows = posts.map((p) => {
+          const label = p.tweetText ? p.tweetText : (p.tweetId ? `推文 #${p.tweetId}` : "个人主页");
+          const href = safePostUrl(p.tweetUrl, data.handle || handle);
+          return `
+            <li class="stats-line">
+              <span class="stats-cell-main">
+                <a class="stats-post-link" href="${esc(href)}" target="_blank" rel="noopener noreferrer" title="${esc(p.tweetText || href)}">${esc(label)}</a>
+              </span>
+              ${renderViewsCell(p.views, p.clicks)}
+              ${renderClicksCell(p.clicks)}
             </li>
-          `).join("")
-        : `<li class="stats-empty">暂无发帖记录</li>`;
+          `;
+        });
+        const truncNote = totalPosts > posts.length
+          ? `<li class="stats-note">仅展示最近 ${posts.length} 篇（共 ${totalPosts} 篇）</li>`
+          : "";
+        els.statsPostList.innerHTML = postRows.join("") + truncNote;
+      } else {
+        if (els.statsPostsHead) els.statsPostsHead.classList.add("hidden");
+        els.statsPostList.innerHTML = `<li class="stats-empty">暂无发帖记录</li>`;
+      }
     } catch (_) {
+      if (reqId !== statsReqId || els.statsModal.classList.contains("hidden")) return;
       els.kpiViews.textContent = "0";
       els.kpiClicks.textContent = "0";
-      els.statsTagList.innerHTML = `<li class="stats-empty">暂无数据</li>`;
+      if (els.statsTagsHead) els.statsTagsHead.classList.add("hidden");
+      if (els.statsPostsHead) els.statsPostsHead.classList.add("hidden");
+      els.statsTagList.innerHTML = `<li class="stats-empty">暂时无法加载数据，请稍后重试</li>`;
+      els.statsPostList.innerHTML = `<li class="stats-empty">暂时无法加载数据，请稍后重试</li>`;
     }
   }
 
@@ -1392,39 +1517,35 @@
       });
     }
     if (els.statsCloseBtn) {
-      els.statsCloseBtn.addEventListener("click", () => {
-        els.statsModal.classList.add("hidden");
-        wakeSphere();
-      });
+      els.statsCloseBtn.addEventListener("click", () => closeStatsModal(true));
     }
     if (els.statsModal) {
       els.statsModal.addEventListener("click", (e) => {
-        if (e.target === els.statsModal) {
-          els.statsModal.classList.add("hidden");
-          wakeSphere();
-        }
+        if (e.target === els.statsModal) closeStatsModal(true);
       });
     }
-    if (els.statsModeSeg) {
-      els.statsModeSeg.addEventListener("click", (e) => {
-        const btn = e.target.closest("[data-mode]");
-        if (btn) saveShareMode(btn.dataset.mode);
+    if (els.statsTabs) {
+      els.statsTabs.addEventListener("click", (e) => {
+        const tabBtn = e.target.closest("[data-stats-tab]");
+        if (tabBtn) setStatsTab(tabBtn.dataset.statsTab);
+      });
+      els.statsTabs.addEventListener("keydown", (e) => {
+        if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+        const cur = e.target.closest("[data-stats-tab]");
+        if (!cur) return;
+        e.preventDefault();
+        const nextTab = cur.dataset.statsTab === "tags" ? "posts" : "tags";
+        setStatsTab(nextTab);
+        const nextBtn = nextTab === "posts" ? els.statsTabPosts : els.statsTabTags;
+        if (nextBtn) nextBtn.focus();
       });
     }
-    if (els.tbCopyBtn) {
-      els.tbCopyBtn.addEventListener("click", () => {
-        const h = els.statsModal.dataset.handle;
+    if (els.statsOpenShareBtn) {
+      els.statsOpenShareBtn.addEventListener("click", () => {
+        const h = els.statsModal && els.statsModal.dataset.handle;
         if (!h) return;
-        const url = buildShareUrl(h, els.tbTagInput.value, state.shareMode);
-        const shortPath = url.replace(window.location.origin, "");
-        copyWithFallback(url, `已复制${shareModeLabel(state.shareMode)}链接 ${shortPath}`, () => {
-          clearCopyResetTimer("stats");
-          els.tbCopyBtn.textContent = "✓";
-          copyResetTimers.stats = setTimeout(() => {
-            els.tbCopyBtn.textContent = "复制";
-            copyResetTimers.stats = null;
-          }, 1200);
-        });
+        openShareModal(h);
+        closeStatsModal(false);
       });
     }
 
@@ -1452,7 +1573,7 @@
       } else if (shareOpen) {
         els.shareModal.classList.add("hidden");
       } else if (statsOpen) {
-        els.statsModal.classList.add("hidden");
+        closeStatsModal(false);
       } else if (detailOpen) {
         closePostDetail();
       }

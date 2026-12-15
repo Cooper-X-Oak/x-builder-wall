@@ -25,7 +25,7 @@
             <span class="brand-count" id="totalCount"></span>
           </span>
         </a>
-        <button type="button" class="receipt-chip hidden" id="receiptBar" title="查看我的归因明细"></button>
+        <button type="button" class="receipt-chip hidden" id="receiptBar" title="查看我的归因数据"></button>
       </div>
 
       <!-- 顶栏正中唯一主焦点：常驻免登录冒泡输入 -->
@@ -151,7 +151,7 @@
     </div>
   </main>
 
-  <!-- 账号累计与自定义 tag 归因浮层 -->
+  <!-- 账号归因数据浮层 -->
   <div class="stats-backdrop hidden" id="statsModal" role="dialog" aria-modal="true" aria-label="归因数据">
     <div class="stats-panel">
       <div class="stats-head">
@@ -159,41 +159,52 @@
         <button type="button" class="stats-close" id="statsCloseBtn" aria-label="关闭">×</button>
       </div>
 
-      <div class="stats-kpis">
-        <div class="kpi-box">
-          <span class="kpi-num" id="kpiViews">0</span>
-          <span class="kpi-label">本站累计曝光</span>
-        </div>
-        <div class="kpi-box">
-          <span class="kpi-num" id="kpiClicks">0</span>
-          <span class="kpi-label">本站累计跳转</span>
-        </div>
-      </div>
-
-      <div class="tb-wrap">
-        <div class="tb-head">
-          <span class="tb-label">追踪链接类型</span>
-          <div class="mode-seg" id="statsModeSeg" role="radiogroup" aria-label="追踪链接类型">
-            <button type="button" class="mode-seg-btn is-active" data-mode="card" role="radio" aria-checked="true">卡片 /u</button>
-            <button type="button" class="mode-seg-btn" data-mode="go" role="radio" aria-checked="false">直达 /go</button>
+      <div class="stats-body modal-scroll" id="statsBody">
+        <div class="stats-summary">
+          <div class="stats-summary-col">
+            <span class="kpi-num" id="kpiViews">—</span>
+            <span class="kpi-label">站内曝光</span>
+          </div>
+          <span class="stats-summary-div" aria-hidden="true"></span>
+          <div class="stats-summary-col is-primary">
+            <span class="kpi-num" id="kpiClicks">—</span>
+            <span class="kpi-label">站内跳转</span>
           </div>
         </div>
-        <div class="tag-builder">
-          <span class="tb-prefix" id="tbPrefix">/u/handle</span>
-          <span class="tb-slash">/</span>
-          <input type="text" id="tbTagInput" class="tb-input" maxlength="20" placeholder="自定义tag如wx" aria-label="自定义来源尾巴" />
-          <button type="button" class="tb-copy" id="tbCopyBtn">复制</button>
+
+        <div class="stats-tabs" id="statsTabs" role="tablist" aria-label="归因维度">
+          <button type="button" class="stats-tab is-active" id="statsTabTags" role="tab" aria-selected="true" aria-controls="statsTagsPanel" data-stats-tab="tags">
+            <span>来源</span><span class="stats-tab-count" id="statsTagCount"></span>
+          </button>
+          <button type="button" class="stats-tab" id="statsTabPosts" role="tab" aria-selected="false" aria-controls="statsPostsPanel" data-stats-tab="posts">
+            <span>帖子</span><span class="stats-tab-count" id="statsPostCount"></span>
+          </button>
+        </div>
+
+        <div class="stats-tab-panel" id="statsTagsPanel" role="tabpanel" aria-labelledby="statsTabTags">
+          <div class="stats-table-head hidden" id="statsTagsHead">
+            <span>来源</span>
+            <span class="stats-col-num">曝光</span>
+            <span class="stats-col-num">跳转</span>
+          </div>
+          <ul class="stats-list" id="statsTagList"></ul>
+        </div>
+
+        <div class="stats-tab-panel hidden" id="statsPostsPanel" role="tabpanel" aria-labelledby="statsTabPosts">
+          <div class="stats-table-head hidden" id="statsPostsHead">
+            <span>帖子</span>
+            <span class="stats-col-num">曝光</span>
+            <span class="stats-col-num">跳转</span>
+          </div>
+          <ul class="stats-list" id="statsPostList"></ul>
         </div>
       </div>
 
-      <div class="stats-sec">
-        <div class="stats-sec-title">来源尾巴归因</div>
-        <ul class="stats-list" id="statsTagList"></ul>
-      </div>
-
-      <div class="stats-sec">
-        <div class="stats-sec-title">按帖子独立统计</div>
-        <ul class="stats-list" id="statsPostList"></ul>
+      <div class="stats-foot">
+        <button type="button" class="stats-share-btn" id="statsOpenShareBtn">
+          <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" d="M8.5 11.5l3-3M7 13l-1.5 1.5a2.8 2.8 0 0 1-4-4L3 9m10-2l1.5-1.5a2.8 2.8 0 0 1 4 4L17 11"/></svg>
+          <span>生成追踪链接</span>
+        </button>
       </div>
     </div>
   </div>
@@ -209,7 +220,7 @@
           <button type="button" class="stats-close" id="detailCloseBtn" aria-label="关闭" title="关闭 (Esc)">×</button>
         </div>
       </div>
-      <div id="detailBody"></div>
+      <div class="detail-body modal-scroll" id="detailBody"></div>
     </div>
   </div>
 
@@ -221,42 +232,44 @@
         <button type="button" class="stats-close" id="shareModalCloseBtn" aria-label="关闭">×</button>
       </div>
 
-      <div class="share-mode-grid" id="shareModalModes" role="radiogroup" aria-label="选择分享方式">
-        <button type="button" class="share-mode-card is-active" data-mode="card" role="radio" aria-checked="true">
-          <div class="smc-top">
-            <span class="smc-name">名片卡片</span>
-            <span class="smc-route">/u</span>
-          </div>
-          <span class="smc-desc">含推文预览与一键复制 · 适合单发</span>
-        </button>
-        <button type="button" class="share-mode-card" data-mode="go" role="radio" aria-checked="false">
-          <div class="smc-top">
-            <span class="smc-name">直达跳转</span>
-            <span class="smc-route">/go</span>
-          </div>
-          <span class="smc-desc">无中间页秒跳 X · 适合群接龙</span>
-        </button>
-      </div>
-
-      <div class="share-preview-box">
-        <a class="share-preview-url" id="shareModalPreview" href="#" target="_blank" rel="noopener noreferrer"></a>
-      </div>
-
-      <div class="share-tag-row">
-        <div class="share-tag-input-wrap">
-          <span class="tb-slash">/</span>
-          <input type="text" id="shareModalTagInput" class="tb-input" maxlength="20" placeholder="可选来源尾巴，如 wx" aria-label="可选来源尾巴" />
+      <div class="share-body modal-scroll">
+        <div class="share-mode-grid" id="shareModalModes" role="radiogroup" aria-label="选择分享方式">
+          <button type="button" class="share-mode-card is-active" data-mode="card" role="radio" aria-checked="true">
+            <div class="smc-top">
+              <span class="smc-name">名片卡片</span>
+              <span class="smc-route">/u</span>
+            </div>
+            <span class="smc-desc">含推文预览与一键复制 · 适合单发</span>
+          </button>
+          <button type="button" class="share-mode-card" data-mode="go" role="radio" aria-checked="false">
+            <div class="smc-top">
+              <span class="smc-name">直达跳转</span>
+              <span class="smc-route">/go</span>
+            </div>
+            <span class="smc-desc">无中间页秒跳 X · 适合群接龙</span>
+          </button>
         </div>
-        <div class="share-tag-chips" id="shareTagChips">
-          <button type="button" class="tag-chip" data-tag="wx">wx</button>
-          <button type="button" class="tag-chip" data-tag="jielong">jielong</button>
-          <button type="button" class="tag-chip" data-tag="xhs">xhs</button>
-        </div>
-      </div>
 
-      <div class="share-modal-actions">
-        <button type="button" class="btn-solid share-primary-btn" id="shareModalCopyBtn">复制卡片链接</button>
-        <a class="btn-ghost share-test-btn" id="shareModalTestLink" href="#" target="_blank" rel="noopener noreferrer">打开测试 ↗</a>
+        <div class="share-preview-box">
+          <a class="share-preview-url" id="shareModalPreview" href="#" target="_blank" rel="noopener noreferrer"></a>
+        </div>
+
+        <div class="share-tag-row">
+          <div class="share-tag-input-wrap">
+            <span class="tb-slash">/</span>
+            <input type="text" id="shareModalTagInput" class="tb-input" maxlength="20" placeholder="可选来源尾巴，如 wx" aria-label="可选来源尾巴" />
+          </div>
+          <div class="share-tag-chips" id="shareTagChips">
+            <button type="button" class="tag-chip" data-tag="wx">wx</button>
+            <button type="button" class="tag-chip" data-tag="jielong">jielong</button>
+            <button type="button" class="tag-chip" data-tag="xhs">xhs</button>
+          </div>
+        </div>
+
+        <div class="share-modal-actions">
+          <button type="button" class="btn-solid share-primary-btn" id="shareModalCopyBtn">复制卡片链接</button>
+          <a class="btn-ghost share-test-btn" id="shareModalTestLink" href="#" target="_blank" rel="noopener noreferrer">打开测试 ↗</a>
+        </div>
       </div>
     </div>
   </div>
